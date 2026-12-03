@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/*
+ * Semantic design tokens.
+ * Components must use the generated utilities (bg-surface, text-muted, border-border, ...)
+ * instead of hardcoded colors. Dark mode is driven by the system preference until the
+ * theme switcher is implemented in Phase 3.
+ */
+:root {
+  --background: oklch(0.985 0.002 247);
+  --surface: oklch(1 0 0);
+  --surface-muted: oklch(0.967 0.004 247);
+  --foreground: oklch(0.21 0.024 257);
+  --muted: oklch(0.52 0.018 257);
+  --border: oklch(0.918 0.006 257);
+  --primary: oklch(0.53 0.19 262);
+  --primary-foreground: oklch(0.99 0 0);
+  --danger: oklch(0.55 0.2 25);
+  --success: oklch(0.55 0.14 152);
+  --warning: oklch(0.68 0.15 70);
+  --ring: var(--primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.17 0.014 257);
+    --surface: oklch(0.21 0.016 257);
+    --surface-muted: oklch(0.25 0.016 257);
+    --foreground: oklch(0.96 0.004 247);
+    --muted: oklch(0.72 0.014 257);
+    --border: oklch(0.31 0.016 257);
+    --primary: oklch(0.66 0.17 262);
+    --primary-foreground: oklch(0.16 0.02 262);
+    --danger: oklch(0.66 0.19 25);
+    --success: oklch(0.68 0.14 152);
+    --warning: oklch(0.76 0.14 70);
+    --ring: var(--primary);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-ring: var(--ring);
+
+  --radius-card: 0.75rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family:
+      system-ui,
+      -apple-system,
+      "Segoe UI",
+      sans-serif;
+    line-height: 1.6;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
