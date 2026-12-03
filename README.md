@@ -42,6 +42,28 @@ npm run dev
 
 متغیرهای دیتابیس و احراز هویت در فازهای ۲ و ۴ اضافه می‌شوند.
 
+## دیتابیس
+
+PostgreSQL 17 با Docker Compose اجرا می‌شود؛ PostgreSQL بومی نصب نمی‌شود. Docker Desktop باید نصب و در حال اجرا باشد.
+
+```bash
+docker compose up -d db
+cp .env.example .env.local   # روی Windows: Copy-Item .env.example .env.local
+npm run db:deploy            # اعمال migrationها
+npm run db:seed              # دسته‌بندی‌های اولیه
+```
+
+| دستور                                 | کار                      |
+| ------------------------------------- | ------------------------ |
+| `npm run db:generate`                 | تولید Prisma Client      |
+| `npm run db:validate`                 | اعتبارسنجی schema        |
+| `npm run db:migrate -- --name <name>` | migration جدید           |
+| `npm run db:deploy`                   | اعمال migrationهای موجود |
+| `npm run db:seed`                     | داده اولیه               |
+| `npm run db:studio`                   | Prisma Studio            |
+
+جزئیات: [`docs/database.md`](docs/database.md).
+
 ## ساختار
 
 ```
@@ -67,7 +89,7 @@ docs             مستندات معماری و تصمیم‌ها
 
 0. بازرسی و طرح ✅
 1. پایه پروژه ✅
-2. دیتابیس (Prisma + PostgreSQL)
+2. دیتابیس (Prisma + PostgreSQL) ⏳ منتظر اجرای Docker
 3. دوزبانگی، RTL/LTR، تم
 4. احراز هویت (Auth.js v4 + OTP)
 5. RBAC و مدیریت کاربران
