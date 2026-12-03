@@ -64,40 +64,54 @@ Prisma 7 فایل `.env` را خودکار نمی‌خواند؛ `prisma.config.
 
 ## ۵. مدل‌ها
 
-| مدل                                            | نقش                                                                                |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `User`                                         | کاربران با `Role` (USER/SUPPORT_AGENT/ADMIN)؛ `passwordHash` تا فاز ۴ خالی می‌ماند |
-| `PasswordResetToken`                           | توکن هش‌شده بازیابی رمز                                                            |
-| `OtpCode`                                      | کد OTP هش‌شده با کانال EMAIL/SMS                                                   |
-| `RateLimitCounter`                             | شمارنده rate limit مبتنی بر پنجره زمانی                                            |
-| `TicketCategory` / `TicketCategoryTranslation` | دسته‌بندی دوزبانه، مستقل از زبان در کلید                                           |
-| `Ticket`                                       | شماره یکتا، وضعیت، اولویت، سازنده، کارشناس، زمان‌ها                                |
-| `TicketMessage`                                | پیام عمومی یا یادداشت داخلی (`MessageType`)                                        |
-| `TicketAttachment`                             | متادیتای فایل؛ فایل خام خارج از DB                                                 |
-| `TicketHistory`                                | تاریخچه تغییرات وضعیت/اولویت/تخصیص                                                 |
-| `Notification`                                 | اعلان درون‌برنامه‌ای با وضعیت خوانده‌شده                                           |
-| `AuditLog`                                     | رویدادهای مهم با actor و metadata                                                  |
-| `SystemSetting`                                | تنظیمات کلید/مقدار JSON                                                            |
-| `AuthProviderSetting`                          | پیکربندی provider پیامک؛ secretها رمزنگاری‌شده (فاز ۱۰)                            |
+| مدل                                            | نقش                                                                                                                    |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `User`                                         | کاربران با `Role` (USER/SUPPORT_AGENT/ADMIN)؛ `phone` اختیاری برای SMS OTP آینده؛ `passwordHash` تا فاز ۴ خالی می‌ماند |
+| `PasswordResetToken`                           | توکن هش‌شده بازیابی رمز                                                                                                |
+| `OtpCode`                                      | کد OTP هش‌شده با کانال EMAIL/SMS؛ جست‌وجو با `(identifier, channel, purpose, createdAt)`                               |
+| `RateLimitCounter`                             | شمارنده rate limit مبتنی بر پنجره زمانی                                                                                |
+| `TicketCategory` / `TicketCategoryTranslation` | دسته‌بندی دوزبانه، مستقل از زبان در کلید                                                                               |
+| `Ticket`                                       | شماره یکتا، وضعیت، اولویت، سازنده، کارشناس، زمان‌ها                                                                    |
+| `TicketMessage`                                | پیام عمومی یا یادداشت داخلی (`MessageType`)                                                                            |
+| `TicketAttachment`                             | همیشه به یک `TicketMessage` تعلق دارد؛ فایل خام خارج از DB                                                             |
+| `TicketHistory`                                | تاریخچه تغییرات؛ حذف تیکت تا وقتی history دارد ممنوع است                                                               |
+| `Notification`                                 | اعلان درون‌برنامه‌ای با وضعیت خوانده‌شده                                                                               |
+| `AuditLog`                                     | رویدادهای مهم با actor و metadata                                                                                      |
+| `SystemSetting`                                | تنظیمات کلید/مقدار JSON                                                                                                |
+| `AuthProviderSetting`                          | پیکربندی provider پیامک؛ `configEncrypted` فقط ciphertext (AES-256-GCM در لایه اپلیکیشن)                               |
 
 ### روابط و حذف
 
 - `Ticket.creator` → `Restrict` (تیکت بدون کاربر حذف نمی‌شود).
 - `Ticket.assignee` → `SetNull`.
-- پیام‌ها، پیوست‌ها و تاریخچه تیکت → `Cascade` با حذف تیکت.
+- `TicketMessage` → `Cascade` با حذف تیکت.
+- `TicketAttachment` → `Cascade` با حذف پیام. چون `messageId` اجباری و FK تکی است، پیوست نمی‌تواند به پیام تیکت دیگر اشاره کند.
+- `TicketHistory` → `Restrict`؛ حذف سخت تیکتی که تاریخچه دارد مسدود است و سابقه وضعیت از دست نمی‌رود. بستن تیکت در فاز ۶ با وضعیت `CLOSED` انجام می‌شود، نه حذف رکورد.
+- `Notification` → `Cascade`؛ اعلان سابقه حسابرسی نیست. `AuditLog` هیچ FK به تیکت ندارد و پس از حذف تیکت باقی می‌ماند.
 - `AuditLog.actor` و `OtpCode.user` → `SetNull`.
 - `TicketCategory` → `Restrict` برای تیکت‌های وابسته.
 
 ### indexها
 
-`Ticket(status, priority)`, `(assigneeId, status)`, `(creatorId, createdAt)`, `(categoryId)`, `(createdAt)`؛ `OtpCode(identifier, createdAt)`؛ `Notification(userId, isRead, createdAt)`؛ `AuditLog(createdAt)` و `(entityType, entityId)`؛ و indexهای کلید خارجی دیگر.
+`Ticket(status, priority)`, `(assigneeId, status)`, `(creatorId, createdAt)`, `(categoryId)`, `(createdAt)`؛ `OtpCode(identifier, channel, purpose, createdAt)` برای یافتن آخرین کد و `(expiresAt)` برای پاک‌سازی؛ `Notification(userId, isRead, createdAt)`؛ `AuditLog(createdAt)` و `(entityType, entityId)`؛ و indexهای کلید خارجی دیگر.
+
+### قیدهای سطح دیتابیس
+
+Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL migration دوم هستند:
+
+- `OtpCode.attempts >= 0`
+- `RateLimitCounter.count >= 0`
+- `TicketAttachment.size > 0`
+
+سقف حجم فایل و نوع MIME در لایه اپلیکیشن (فاز ۷) اعمال می‌شود، نه به‌صورت عدد ثابت در DB.
 
 ## ۶. Migration
 
-- اولین migration: `prisma/migrations/20261203143513_init/migration.sql`، تولیدشده با `prisma migrate diff --from-empty --to-schema`.
-- SQL شامل enumها، ۱۴ جدول، indexها و foreign keyها است.
+- `20261203143513_init`: اولین migration، تولیدشده با `prisma migrate diff --from-empty --to-schema`. شامل enumها، ۱۴ جدول، indexها و foreign keyها.
+- `20261203152000_review_fixes`: `User.phone`، بازسازی `TicketAttachment`، `Restrict` برای `TicketHistory`، index جدید OTP و CHECK constraintها.
 - `migration_lock.toml` provider را `postgresql` نگه می‌دارد.
 - migration دستی ویرایش نمی‌شود؛ تغییر schema → migration جدید.
+- هیچ‌کدام از دو migration هنوز روی دیتابیس واقعی اجرا نشده‌اند (Docker نصب نیست).
 
 ## ۷. Seed
 

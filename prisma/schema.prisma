@@ -59,6 +59,8 @@ model User {
   id           String   @id @default(cuid())
   name         String
   email        String   @unique
+  /// Optional until a user logs in or registers with SMS OTP (Phase 4+).
+  phone        String?  @unique
   passwordHash String?
   role         Role     @default(USER)
   isActive     Boolean  @default(true)
@@ -106,7 +108,7 @@ model OtpCode {
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
-  @@index([identifier, createdAt])
+  @@index([identifier, channel, purpose, createdAt])
   @@index([expiresAt])
 }
 
@@ -162,7 +164,6 @@ model Ticket {
   creator     User              @relation("TicketCreator", fields: [creatorId], references: [id], onDelete: Restrict)
   assignee    User?             @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   messages    TicketMessage[]
-  attachments TicketAttachment[]
   history     TicketHistory[]
   notifications Notification[]
 
@@ -191,8 +192,7 @@ model TicketMessage {
 
 model TicketAttachment {
   id           String   @id @default(cuid())
-  ticketId     String
-  messageId    String?
+  messageId    String
   uploaderId   String
   originalName String
   storedName   String   @unique
@@ -200,11 +200,9 @@ model TicketAttachment {
   size         Int
   createdAt    DateTime @default(now())
 
-  ticket   Ticket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  message  TicketMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  uploader User           @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+  message  TicketMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploader User          @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
 
-  @@index([ticketId])
   @@index([messageId])
 }
 
@@ -218,7 +216,7 @@ model TicketHistory {
   metadata  Json?
   createdAt DateTime @default(now())
 
-  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
   actor  User?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([ticketId, createdAt])
@@ -270,6 +268,8 @@ model AuthProviderSetting {
   channel         OtpChannel
   isEnabled       Boolean    @default(false)
   isVerified      Boolean    @default(false)
+  /// Ciphertext only. The application encrypts this value (AES-256-GCM) before writing;
+  /// the key lives in an environment variable and is never stored in the database.
   configEncrypted String?
   lastTestedAt    DateTime?
   createdAt       DateTime   @default(now())
