@@ -1,5 +1,7 @@
 node_modules
 .next
+# Managed and rewritten by Next.js; formatting is owned by the framework.
+tsconfig.json
 out
 build
 coverage
