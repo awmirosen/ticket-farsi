@@ -1,8 +1,8 @@
 # راهنمای کاربر TICKETFARSI
 
-نسخه مستند: پایان فاز ۴
+نسخه مستند: پایان فاز ۴ + داکر‌سازی مستقل
 زبان رابط: فارسی و انگلیسی
-وضعیت پروژه: پایه دوزبانه، دیتابیس و احراز هویت پیاده‌سازی شده‌اند؛ قابلیت‌های تیکت هنوز در دسترس نیستند.
+وضعیت پروژه: پایه دوزبانه، دیتابیس، احراز هویت و اجرای کامل با Docker Compose پیاده‌سازی شده‌اند؛ قابلیت‌های تیکت هنوز در دسترس نیستند. فاز ۵ شروع نشده است.
 
 این راهنما برای کاربران، اپراتورها و افرادی نوشته شده است که می‌خواهند TICKETFARSI را نصب کنند، اجرا کنند و با رابط فعلی آن کار کنند. اگر به دنبال جزئیات فنی، ساختار کد یا راهنمای توسعه هستید، [`DEVELOPER_GUIDE.fa.md`](./DEVELOPER_GUIDE.fa.md) را بخوانید.
 
@@ -64,25 +64,27 @@ TICKETFARSI یک سامانه مدیریت تیکت و پشتیبانی دوزب
 
 ### ۲.۱. پیش‌نیازهای سیستم
 
-- **Node.js 24 LTS یا جدیدتر.** پروژه در `.nvmrc` نسخه ۲۴ را مشخص کرده و در `package.json` حداقل `>=24.0.0` را می‌خواهد.
-- **npm.** همراه Node.js نصب می‌شود.
-- **Docker Desktop** یا Docker Engine همراه با Compose plugin، برای اجرای PostgreSQL.
-- **PostgreSQL بومی لازم نیست.** دیتابیس پروژه داخل Docker اجرا می‌شود.
-- **حداقل یک مرورگر مدرن** برای مشاهده رابط.
-- **اتصال اینترنت** برای نصب بسته‌ها و در اولین اجرا برای دریافت فونت.
+برای اجرای معمول برنامه فقط این موارد لازم است:
 
-بررسی نسخه‌ها:
+- **Docker Engine یا Kiri** همراه با Docker Compose. روی Windows، Kiri کافی است.
+- **Git** برای دریافت پروژه.
+- **حداقل یک مرورگر مدرن** برای مشاهده رابط.
+- **اتصال اینترنت** برای دریافت imageها و در اولین build برای دریافت فونت.
+
+**Node.js، npm و PostgreSQL روی میزبان لازم نیستند.** برنامه، دیتابیس، migration و seed همگی داخل کانتینر اجرا می‌شوند.
+
+بررسی نصب Docker:
 
 ```bash
-node --version
-npm --version
 docker --version
 docker compose version
 ```
 
-خروجی `node --version` باید `v24` یا بالاتر باشد.
+اگر Docker نصب نیست یا اجرا نمی‌شود، `docker compose` با خطای اتصال متوقف می‌شود. Kiri را از پنجره برنامه یا با `kiri start` اجرا کنید.
 
-> **کاربران Windows:** اگر اجرای `npm` با خطای ExecutionPolicy متوقف شد، از `npm.cmd` استفاده کنید. برای مثال:
+> **توسعه محلی:** اگر می‌خواهید کد را تغییر دهید و با `npm run dev` اجرا کنید، Node.js 24 LTS و npm هم لازم است. این روش اختیاری است و برای اجرای تولیدی استفاده نمی‌شود.
+
+> **کاربران Windows:** در بخش توسعه، دستورهای npm را با `npm.cmd` اجرا کنید. برای مثال:
 >
 > ```powershell
 > npm.cmd install
@@ -100,125 +102,173 @@ cd ticketfarsi
 
 اگر پروژه را به‌صورت فایل فشرده دریافت کرده‌اید، آن را استخراج کنید و در ترمینال وارد پوشه اصلی پروژه شوید.
 
-### ۲.۳. نصب بسته‌ها
+### ۲.۳. تنظیم متغیرهای محیطی
+
+فایل نمونه را به `.env` کپی کنید:
 
 ```bash
-npm install
-```
-
-این دستور بسته‌های مورد نیاز را نصب می‌کند و در پایان، کلاینت Prisma را نیز می‌سازد. ساخت کلاینت Prisma بخشی از نصب است و معمولاً نیازی به اجرای دستی آن نیست.
-
-اگر نصب با خطا متوقف شد، ابتدا نسخه Node.js و دسترسی به اینترنت را بررسی کنید. سپس `npm install` را دوباره اجرا کنید.
-
-### ۲.۴. تنظیم متغیرهای محیطی
-
-فایل نمونه محیطی را به فایل محلی کپی کنید.
-
-در macOS یا Linux:
-
-```bash
-cp .env.example .env.local
+cp .env.example .env
 ```
 
 در Windows PowerShell:
 
 ```powershell
-Copy-Item .env.example .env.local
+Copy-Item .env.example .env
 ```
 
-سپس فایل `.env.local` را باز کنید و مقادیر لازم را وارد کنید. حداقل این سه مقدار ضروری هستند:
+سپس `.env` را باز کنید و این مقادیر را تنظیم کنید:
 
-- `DATABASE_URL`
-- `AUTH_SECRET`
-- `OTP_PEPPER`
+```dotenv
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+APP_PORT=3000
+POSTGRES_DB=ticketfarsi
+POSTGRES_USER=ticketfarsi
+POSTGRES_PASSWORD=یک-رمز-قوی-و-یکتا
+DATABASE_URL=postgresql://ticketfarsi:یک-رمز-قوی-و-یکتا@localhost:5432/ticketfarsi?schema=public
+AUTH_SECRET=...
+OTP_PEPPER=...
+NEXTAUTH_URL=http://localhost:3000
+```
 
-برای ساخت دو کلید امن، این دستور را دو بار اجرا کنید و هر بار خروجی را در یکی از متغیرها قرار دهید:
+- `POSTGRES_PASSWORD` را تغییر دهید و همان مقدار را در `DATABASE_URL` هم قرار دهید. رمز باید URL-safe باشد یا کاراکترهای خاص آن percent-encode شوند.
+- `AUTH_SECRET` و `OTP_PEPPER` باید مستقل، تصادفی و حداقل ۳۲ کاراکتری باشند.
+- `DATABASE_URL` فقط برای ابزارهای میزبان (`npm run db:*` و تست‌ها) است. Docker Compose خودش آدرس داخلی `db:5432` را می‌سازد.
+- فایل `.env` در Git نیست؛ هرگز آن را commit نکنید.
+
+برای ساخت دو secret، این دستور را دو بار اجرا کنید و هر خروجی را در یکی از متغیرها قرار دهید:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"
 ```
 
-نمونه ساختار فایل:
+اگر Node.js روی میزبان نیست، می‌توانید از هر مولد رمز امن دیگری استفاده کنید؛ خروجی باید حداقل ۳۲ کاراکتر تصادفی باشد.
 
-```dotenv
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/ticketfarsi?schema=public
-AUTH_SECRET=replace-with-generated-secret
-OTP_PEPPER=replace-with-another-generated-secret
-NEXTAUTH_URL=http://localhost:3000
-```
-
-- `AUTH_SECRET` برای امضا و رمزنگاری نشست‌ها استفاده می‌شود.
-- `OTP_PEPPER` برای هش کردن کدهای یک‌بارمصرف استفاده می‌شود.
-- این دو مقدار باید متفاوت و محرمانه باشند.
-- هرگز فایل `.env.local` را در Git قرار ندهید.
-- مقدارهای نمونه `USER` و `PASSWORD` را با اطلاعات واقعی دیتابیس جایگزین کنید.
+> **مهم برای نصب موجود:** اگر volume دیتابیس از قبل ساخته شده است، `POSTGRES_PASSWORD` باید با رمز فعلی همان volume یکسان باشد. تغییر این مقدار در `.env` رمز ذخیره‌شده در PostgreSQL را عوض نمی‌کند. برای نصب تازه، رمز جدید انتخاب کنید.
 
 جزئیات کامل متغیرها در [راهنمای توسعه‌دهنده](./DEVELOPER_GUIDE.fa.md#۶-متغیرهای-محیطی) آمده است.
 
-### ۲.۵. راه‌اندازی دیتابیس
+### ۲.۴. اجرای برنامه با Docker
 
-Docker Desktop را اجرا کنید، سپس از پوشه پروژه:
+از پوشه پروژه:
 
 ```bash
-docker compose up -d db
+docker compose up -d --build
 docker compose ps
 ```
 
-در خروجی `docker compose ps`، سرویس `db` باید در وضعیت healthy باشد.
+این دستور:
 
-اعمال ساختار دیتابیس:
+1. image تولیدی برنامه و image ابزار migration را می‌سازد.
+2. PostgreSQL 17 را اجرا می‌کند.
+3. پس از healthy شدن دیتابیس، سرویس `migrate` را اجرا می‌کند.
+4. migrationها را اعمال و دسته‌بندی‌های اولیه را seed می‌کند.
+5. فقط پس از موفقیت `migrate`، سرویس `app` را شروع می‌کند.
 
-```bash
-npm run db:deploy
-```
-
-وارد کردن داده‌های اولیه (دسته‌بندی‌های تیکت):
-
-```bash
-npm run db:seed
-```
-
-این دستور چهار دسته‌بندی دوزبانه را می‌سازد: مشکل فنی، مالی و پرداخت، حساب کاربری و سایر. اجرای دوباره آن داده تکراری نمی‌سازد.
-
-> **هشدار:** دستور `docker compose down -v` حجم دیتابیس را حذف می‌کند و همه داده‌ها را از بین می‌برد. این دستور را بدون اجازه صریح و پشتیبان‌گیری اجرا نکنید.
-
-### ۲.۶. اجرای محیط توسعه
-
-```bash
-npm run dev
-```
+در `docker compose ps` وضعیت `db` و `app` باید `healthy` باشد. سرویس `migrate` باید با کد خروج `0` تمام شده باشد.
 
 سپس در مرورگر باز کنید:
 
 - صفحه اصلی: <http://localhost:3000>
-- بررسی سلامت سرویس: <http://localhost:3000/api/health>
 - صفحه ورود: <http://localhost:3000/login>
+- بررسی سلامت: <http://localhost:3000/api/health>
 
-برای توقف سرور، در ترمینال `Ctrl+C` را بزنید.
+اگر پورت `3000` اشغال است، `APP_PORT` را در `.env` تغییر دهید (مثلاً `3001`) و دوباره `docker compose up -d` را اجرا کنید.
 
-### ۲.۷. ساخت و اجرای نسخه تولیدی
+### ۲.۵. دیدن لاگ‌ها و عیب‌یابی اولیه
+
+```bash
+docker compose logs -f app
+docker compose logs migrate
+docker compose logs -f db
+```
+
+- `app` باید پیام `Ready` را نشان دهد.
+- `migrate` باید `No pending migrations to apply` و `Seeded 4 ticket categories` را نشان دهد.
+- `db` باید بدون خطای authentication بالا آمده باشد.
+
+برای بررسی health:
+
+```bash
+docker compose ps
+curl http://localhost:3000/api/health
+```
+
+پاسخ مورد انتظار: `{"status":"ok"}`.
+
+### ۲.۶. توقف و نگهداری داده
+
+توقف کانتینرها:
+
+```bash
+docker compose stop
+```
+
+حذف کانتینرها و شبکه، بدون حذف داده:
+
+```bash
+docker compose down
+```
+
+داده‌های دیتابیس در volume نام‌دار `ticketfarsi_pgdata` باقی می‌ماند. با `docker compose up -d` دوباره همان داده‌ها در دسترس هستند.
+
+> **هشدار:** `docker compose down -v` حجم دیتابیس را حذف می‌کند و همه داده‌ها را از بین می‌برد. این دستور را بدون پشتیبان‌گیری و اجازه صریح اجرا نکنید.
+
+### ۲.۷. به‌روزرسانی، migration و پشتیبان‌گیری
+
+به‌روزرسانی کد:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+migrationهای جدید به‌صورت خودکار توسط سرویس `migrate` اعمال می‌شوند. برای اجرای دستی migration و seed:
+
+```bash
+docker compose run --rm migrate
+```
+
+فقط migration، بدون seed:
+
+```bash
+docker compose run --rm migrate npx prisma migrate deploy
+```
+
+پشتیبان‌گیری از دیتابیس:
+
+```bash
+docker compose exec db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/ticketfarsi.dump'
+docker compose cp db:/tmp/ticketfarsi.dump ./ticketfarsi.dump
+```
+
+بازگردانی (ابتدا از داده فعلی پشتیبان بگیرید):
+
+```bash
+docker compose stop app
+docker compose cp ./ticketfarsi.dump db:/tmp/ticketfarsi.dump
+docker compose exec db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists /tmp/ticketfarsi.dump'
+docker compose start app
+```
+
+> `pg_restore --clean` اشیای موجود دیتابیس را حذف و بازسازی می‌کند. این کار فقط با پشتیبان تازه و تایید انجام شود.
+
+### ۲.۸. اجرای محیط توسعه (اختیاری)
+
+این روش برای توسعه‌ی کد است و برای اجرای تولیدی لازم نیست. به Node.js 24 و دیتابیس در دسترس روی `localhost:5432` نیاز دارد:
+
+```bash
+npm install
+npm run dev
+```
+
+فایل `.env.local` را از `.env.example` بسازید یا از `.env` کپی کنید. برای build تولیدی محلی:
 
 ```bash
 npm run build
 npm run start
 ```
 
-پیش‌فرض برنامه روی پورت `3000` اجرا می‌شود. برای تغییر پورت:
-
-```bash
-npm run start -- --port 3001
-```
-
-در محیط تولید:
-
-- `.env.local` یا متغیرهای محیطی واقعی باید روی سرور تنظیم شوند.
-- `NEXT_PUBLIC_APP_URL` و `NEXTAUTH_URL` باید آدرس عمومی و درست برنامه باشند.
-- `AUTH_SECRET` و `OTP_PEPPER` باید مقدارهای تصادفی و محرمانه داشته باشند.
-- دیتابیس باید در دسترس باشد و migrationها اعمال شده باشند.
-- در HTTPS، کوکی‌های نشست به‌صورت `Secure` ارسال می‌شوند.
-
-### ۲.۸. بررسی سریع نصب
+### ۲.۹. بررسی سریع نصب
 
 پس از اجرا، این موارد را بررسی کنید:
 
@@ -497,6 +547,8 @@ OTP یک کد ۶ رقمی است که فقط یک بار قابل استفاده
 - نشست JWT امن با Auth.js v4.
 - محدودیت نرخ ورود با رمز عبور و OTP.
 - تست‌های خودکار احراز هویت.
+- اجرای کامل production با Docker Compose (سرویس‌های `db`، `migrate` و `app`).
+- healthcheck برای دیتابیس و برنامه و اجرای migration پیش از شروع app.
 
 ### ۶.۲. نیمه‌پیاده‌سازی‌شده
 
@@ -535,7 +587,7 @@ OTP یک کد ۶ رقمی است که فقط یک بار قابل استفاده
 - فاز ۹: اعلان‌ها و Audit Log.
 - فاز ۱۰: تنظیمات ادمین.
 - فاز ۱۱: تست و بازبینی امنیتی.
-- فاز ۱۲: داکر.
+- فاز ۱۲: داکر ✅ (به‌صورت مستقل و پیش از فاز ۵ انجام شد).
 - فاز ۱۳: مستندات نهایی.
 
 این موارد **برنامه آینده** هستند و در وضعیت فعلی در دسترس نیستند.
@@ -546,21 +598,30 @@ OTP یک کد ۶ رقمی است که فقط یک بار قابل استفاده
 
 ### ۷.۱. برنامه اجرا نمی‌شود
 
-**نشانه:** `npm run dev` یا `npm run start` با خطا متوقف می‌شود.
+**نشانه:** `docker compose up -d --build` با خطا متوقف می‌شود یا کانتینر `app` بالا نمی‌آید.
 
 بررسی کنید:
 
-1. `node --version` حداقل `v24` باشد.
-2. `npm install` با موفقیت اجرا شده باشد.
-3. فایل `.env.local` وجود داشته باشد.
-4. `DATABASE_URL`، `AUTH_SECRET` و `OTP_PEPPER` تنظیم شده باشند.
-5. پورت `3000` توسط برنامه دیگری اشغال نشده باشد.
-
-اگر پورت اشغال است، با پورت دیگری اجرا کنید:
+1. Docker Engine یا Kiri در حال اجرا باشد (`docker --version` و `docker compose version`).
+2. فایل `.env` وجود داشته باشد و `AUTH_SECRET` و `OTP_PEPPER` حداقل ۳۲ کاراکتر باشند.
+3. `POSTGRES_PASSWORD` با رمز volume فعلی هماهنگ باشد.
+4. پورت `APP_PORT` (پیش‌فرض `3000`) و پورت `5432` اشغال نباشند.
+5. لاگ‌ها را ببینید:
 
 ```bash
-npm run dev -- --port 3001
+docker compose logs migrate
+docker compose logs app
 ```
+
+6. وضعیت سرویس‌ها را بررسی کنید:
+
+```bash
+docker compose ps -a
+```
+
+سرویس `migrate` باید `Exited (0)` باشد. اگر `migrate` شکست خورده است، برنامه عمداً شروع نمی‌شود تا با دیتابیس نیمه‌آماده کار نکند.
+
+اگر پورت `3000` اشغال است، در `.env` مقدار `APP_PORT=3001` را تنظیم کنید و دوباره `docker compose up -d` را اجرا کنید.
 
 ### ۷.۲. خطای متغیرهای محیطی
 
@@ -571,10 +632,14 @@ npm run dev -- --port 3001
 - `DATABASE_URL` خالی نباشد.
 - `AUTH_SECRET` حداقل ۳۲ کاراکتر باشد.
 - `OTP_PEPPER` حداقل ۳۲ کاراکتر باشد.
-- فایل `.env.local` در ریشه پروژه باشد.
+- در Docker، فایل `.env` در ریشه پروژه باشد؛ در اجرای محلی، `.env.local`.
 - مقدارها داخل کوتیشن‌های ناخواسته یا فاصله اضافی نباشند.
 
-پس از اصلاح، سرور را دوباره اجرا کنید.
+پس از اصلاح، کانتینر را دوباره بسازید یا اجرا کنید:
+
+```bash
+docker compose up -d --build
+```
 
 ### ۷.۳. دیتابیس وصل نمی‌شود
 
@@ -582,33 +647,48 @@ npm run dev -- --port 3001
 
 بررسی کنید:
 
-1. Docker Desktop در حال اجرا باشد.
+1. Docker Engine یا Kiri در حال اجرا باشد.
 2. `docker compose ps` سرویس `db` را healthy نشان دهد.
-3. پورت `5432` توسط PostgreSQL دیگری اشغال نشده باشد.
-4. `DATABASE_URL` با نام دیتابیس، کاربر و رمز هماهنگ باشد.
+3. در اجرای Docker، برنامه از hostname داخلی `db` استفاده می‌کند و هرگز `localhost` داخل کانتینر استفاده نمی‌شود.
+4. `POSTGRES_DB`، `POSTGRES_USER` و `POSTGRES_PASSWORD` با volume فعلی هماهنگ باشند.
 5. migrationها اعمال شده باشند:
 
 ```bash
-npm run db:deploy
+docker compose run --rm migrate
 ```
 
-اگر دیتابیس تازه ساخته شده است، یک بار `npm run db:seed` را هم اجرا کنید.
+6. لاگ سرویس migration را ببینید:
+
+```bash
+docker compose logs migrate
+```
+
+اگر دیتابیس تازه ساخته شده است، سرویس `migrate` به‌صورت خودکار seed را هم اجرا می‌کند.
 
 > داده‌های دیتابیس را با `docker compose down -v` پاک نکنید، مگر اینکه از قبل پشتیبان گرفته باشید و اجازه صریح داشته باشید.
 
 ### ۷.۴. خطای build
 
-**نشانه:** `npm run build` ناموفق است.
+**نشانه:** `docker compose up -d --build` در مرحله build شکست می‌خورد.
 
 این موارد را اجرا کنید:
 
 ```bash
-npm run typecheck
-npm run lint
-npm run db:generate
+docker compose build --no-cache app
+docker compose logs migrate
 ```
 
-اگر خطای TypeScript یا ESLint وجود دارد، پیام آن را بررسی کنید. اگر کلاینت Prisma ساخته نشده است، `npm run db:generate` را اجرا کنید و build را دوباره بزنید.
+ورودی‌های خود را بررسی کنید:
+
+```bash
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd run db:generate
+```
+
+اگر روی میزبان Node.js ندارید، مرحله build داخل Docker انجام می‌شود و این دستورها اختیاری هستند. خطای دانلود فونت در build به اتصال اینترنت نیاز دارد.
+
+اگر build روی Kiri با خطای builder متوقف شد، یک بار `docker compose build` را دوباره اجرا کنید یا از `kiri builder check` استفاده کنید.
 
 ### ۷.۵. ورود با رمز عبور ناموفق است
 

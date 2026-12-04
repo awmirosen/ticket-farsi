@@ -1,8 +1,8 @@
 # راهنمای توسعه‌دهنده TICKETFARSI
 
-نسخه مستند: پایان فاز ۴
+نسخه مستند: پایان فاز ۴ + داکر‌سازی مستقل
 مخاطب: توسعه‌دهندگان، اپراتورها و نگهدارندگان پروژه
-وضعیت: پایه پروژه، دیتابیس، رابط دوزبانه و احراز هویت پیاده‌سازی شده‌اند. قابلیت‌های تیکت، RBAC و مدیریت کاربران هنوز پیاده‌سازی نشده‌اند.
+وضعیت: پایه پروژه، دیتابیس، رابط دوزبانه، احراز هویت و اجرای کامل با Docker Compose پیاده‌سازی شده‌اند. قابلیت‌های تیکت، RBAC و مدیریت کاربران هنوز پیاده‌سازی نشده‌اند. فاز ۵ شروع نشده است.
 
 این سند راهنمای فنی پروژه است. برای راهنمای کاربران و مراحل استفاده روزمره، [`USER_GUIDE.fa.md`](./USER_GUIDE.fa.md) را ببینید.
 
@@ -12,7 +12,7 @@
 2. [پشته فناوری](#۲-پشته-فناوری)
 3. [معماری](#۳-معماری)
 4. [ساختار پروژه](#۴-ساختار-پروژه)
-5. [راه‌اندازی محیط توسعه](#۵-راهاندازی-محیط-توسعه)
+5. [راه‌اندازی و اجرا](#۵-راهاندازی-و-اجرا)
 6. [متغیرهای محیطی](#۶-متغیرهای-محیطی)
 7. [دیتابیس](#۷-دیتابیس)
 8. [احراز هویت](#۸-احراز-هویت)
@@ -39,6 +39,8 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 - نشست JWT رمزنگاری‌شده در کوکی HttpOnly.
 - سرویس OTP مستقل با هش، انقضا، تلاش محدود، مصرف یک‌باره و rate limit.
 - تست‌های خودکار احراز هویت.
+- Dockerfile چندمرحله‌ای با اجرای non-root و image تولیدی standalone.
+- Docker Compose با سرویس‌های `db`، `migrate` و `app`، healthcheck و volume ماندگار.
 
 در پایان فاز ۴ این بخش‌ها **وجود ندارند**:
 
@@ -157,6 +159,8 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 │  └─ types/next-auth.d.ts     تایپ‌های Session و JWT
 ├─ tests/auth/auth.test.ts
 ├─ docker-compose.yml
+├─ Dockerfile
+├─ .dockerignore
 ├─ prisma.config.ts
 ├─ next.config.ts
 ├─ package.json
@@ -167,59 +171,78 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 
 ---
 
-## ۵. راه‌اندازی محیط توسعه
+## ۵. راه‌اندازی و اجرا
 
 ### ۵.۱. پیش‌نیازها
 
-- Node.js 24 LTS یا جدیدتر.
-- npm.
-- Docker Desktop یا Docker Engine + Compose plugin.
+برای اجرای تولیدی:
+
+- Docker Engine یا Kiri + Docker Compose.
 - Git.
+
+Node.js، npm و PostgreSQL روی میزبان لازم نیستند. برای توسعه‌ی محلی و اسکریپت‌های npm، Node.js 24 LTS و npm نیز لازم است.
 
 بررسی:
 
 ```bash
-node --version
-npm --version
 docker --version
 docker compose version
+node --version   # فقط برای توسعه محلی
 ```
 
 در Windows اگر `npm` با ExecutionPolicy مسدود شد، از `npm.cmd` استفاده کنید.
 
-### ۵.۲. نصب
+### ۵.۲. اجرای تولیدی با Docker
 
 ```bash
 git clone <repository-url>
 cd ticketfarsi
-npm install
+cp .env.example .env
+# AUTH_SECRET، OTP_PEPPER و POSTGRES_PASSWORD را تنظیم کنید
+docker compose up -d --build
 ```
 
-`postinstall` به‌صورت خودکار `prisma generate` را اجرا می‌کند. اگر کلاینت Prisma ساخته نشد:
+در Windows PowerShell از `Copy-Item .env.example .env` استفاده کنید.
+
+سرویس‌ها:
+
+| سرویس     | نقش                                                                         |
+| --------- | --------------------------------------------------------------------------- |
+| `db`      | PostgreSQL 17 Alpine با volume `ticketfarsi_pgdata` و healthcheck           |
+| `migrate` | سرویس یک‌باره برای `prisma migrate deploy` و seed؛ فقط پس از healthy شدن db |
+| `app`     | Next.js standalone، non-root، فقط پس از موفقیت `migrate`                    |
+
+`app` و `migrate` از همان image base ساخته می‌شوند اما targetهای جداگانه دارند. اتصال دیتابیس از طریق شبکه داخلی Compose و hostname `db` انجام می‌شود؛ `localhost` داخل کانتینر استفاده نمی‌شود.
+
+دستورهای عملیاتی:
 
 ```bash
-npm run db:generate
+docker compose ps
+docker compose logs -f app
+docker compose logs migrate
+docker compose stop
+docker compose down
+docker compose up -d --build
+docker compose run --rm migrate
 ```
+
+`docker compose stop` و `docker compose down` داده‌ها را حذف نمی‌کنند. فقط `docker compose down -v` volume را حذف می‌کند و نباید بدون پشتیبان اجرا شود.
 
 ### ۵.۳. محیط
 
 ```bash
-cp .env.example .env.local
-```
-
-در Windows PowerShell:
-
-```powershell
-Copy-Item .env.example .env.local
+cp .env.example .env
 ```
 
 حداقل مقدارهای ضروری:
 
 ```dotenv
-DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/ticketfarsi?schema=public
+POSTGRES_PASSWORD=...
 AUTH_SECRET=...
 OTP_PEPPER=...
 ```
+
+`POSTGRES_PASSWORD` باید با volume فعلی هماهنگ باشد. `DATABASE_URL` در `.env` فقط برای ابزارهای میزبان است؛ Compose خودش آدرس `db:5432` را می‌سازد.
 
 برای تولید secret:
 
@@ -229,16 +252,21 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"
 
 این دستور را برای `AUTH_SECRET` و `OTP_PEPPER` جداگانه اجرا کنید. مقدارها باید حداقل ۳۲ کاراکتر باشند.
 
-### ۵.۴. دیتابیس
+### ۵.۴. توسعه محلی
 
 ```bash
-docker compose up -d db
-docker compose ps
+npm install
+cp .env.example .env.local
 npm run db:deploy
 npm run db:seed
+npm run dev
 ```
 
-`db:deploy` migrationهای موجود را اعمال می‌کند. `db:seed` چهار دسته‌بندی اولیه را با `upsert` می‌سازد.
+`postinstall` به‌صورت خودکار `prisma generate` را اجرا می‌کند. اگر کلاینت Prisma ساخته نشد:
+
+```bash
+npm run db:generate
+```
 
 برای توسعه schema:
 
@@ -246,13 +274,7 @@ npm run db:seed
 npm run db:migrate -- --name <migration-name>
 ```
 
-این دستور فقط در محیط توسعه استفاده شود. در production از `db:deploy` استفاده کنید.
-
-### ۵.۵. اجرا
-
-```bash
-npm run dev
-```
+این دستور فقط در محیط توسعه استفاده شود. در production از migration سرویس `migrate` یا `db:deploy` استفاده کنید.
 
 آدرس‌ها:
 
@@ -260,7 +282,7 @@ npm run dev
 - <http://localhost:3000/login>
 - <http://localhost:3000/api/health>
 
-### ۵.۶. build تولیدی
+### ۵.۵. build تولیدی محلی
 
 ```bash
 npm run build
@@ -273,7 +295,7 @@ npm run start
 npm run start -- --port 3001
 ```
 
-پیش از build تولیدی، متغیرهای محیطی، دسترسی دیتابیس و migrationها را بررسی کنید.
+`next.config.ts` مقدار `output: "standalone"` دارد تا image تولیدی فقط فایل‌های runtime لازم را داشته باشد. Dockerfile از همین خروجی استفاده می‌کند.
 
 ---
 
@@ -285,13 +307,14 @@ npm run start -- --port 3001
 | --------------------- | ----- | ----------------------- | ------------------------------------------------------------------ |
 | `NODE_ENV`            | خیر   | `development`           | حالت اجرا؛ Next.js در build/start مقدار production را تنظیم می‌کند |
 | `NEXT_PUBLIC_APP_URL` | خیر   | `http://localhost:3000` | آدرس پایه برای metadata و لینک‌ها؛ باید URL معتبر باشد             |
-| `DATABASE_URL`        | بله   | —                       | رشته اتصال PostgreSQL برای Prisma                                  |
+| `DATABASE_URL`        | بله   | —                       | رشته اتصال Prisma؛ در Docker به‌صورت خودکار از `db` ساخته می‌شود   |
 | `AUTH_SECRET`         | بله   | —                       | امضا و رمزنگاری JWT نشست Auth.js؛ حداقل ۳۲ کاراکتر                 |
 | `OTP_PEPPER`          | بله   | —                       | کلید HMAC برای هش کردن کدهای OTP؛ حداقل ۳۲ کاراکتر                 |
 | `NEXTAUTH_URL`        | خیر*  | —                       | آدرس پایه Auth.js برای callbackها؛ در production توصیه می‌شود      |
-| `POSTGRES_DB`         | خیر   | `ticketfarsi`           | فقط برای Docker Compose                                            |
-| `POSTGRES_USER`       | خیر   | `ticketfarsi`           | فقط برای Docker Compose                                            |
-| `POSTGRES_PASSWORD`   | خیر   | `ticketfarsi`           | فقط برای Docker Compose؛ در تولید تغییر دهید                       |
+| `APP_PORT`            | خیر   | `3000`                  | پورت میزبان برای سرویس `app` در Docker Compose                     |
+| `POSTGRES_DB`         | خیر   | `ticketfarsi`           | نام دیتابیس در Docker Compose                                      |
+| `POSTGRES_USER`       | خیر   | `ticketfarsi`           | کاربر دیتابیس در Docker Compose                                    |
+| `POSTGRES_PASSWORD`   | بله   | `ticketfarsi`           | رمز دیتابیس؛ در production تغییر دهید و با volume هماهنگ نگه دارید |
 | `SMTP_*`              | خیر   | —                       | فعلاً استفاده نمی‌شود؛ فقط placeholder در `.env.example`            |
 
 \* `NEXTAUTH_URL` در `src/lib/env.ts` اعتبارسنجی نمی‌شود، اما Auth.js آن را می‌خواند. در محیط تولید باید با آدرس عمومی و `NEXT_PUBLIC_APP_URL` هماهنگ باشد.
@@ -302,7 +325,7 @@ npm run start -- --port 3001
 - برای هر محیط (توسعه، staging، production) secret جداگانه بسازید.
 - تغییر `AUTH_SECRET` همه نشست‌های فعلی را بی‌اعتبار می‌کند.
 - تغییر `OTP_PEPPER` کدهای OTP فعال قبلی را بی‌اعتبار می‌کند.
-- `.env.local` در `.gitignore` است.
+- `.env` و `.env.local` در `.gitignore` هستند.
 - `.env.example` فقط placeholder دارد و نباید secret واقعی در آن نوشته شود.
 - `POSTGRES_PASSWORD` پیش‌فرض فقط برای توسعه محلی است.
 
@@ -326,19 +349,22 @@ npm run start -- --port 3001
 
 ### ۷.۱. PostgreSQL و Docker
 
-`docker-compose.yml` یک سرویس `db` با PostgreSQL 17 Alpine تعریف می‌کند:
+`docker-compose.yml` سه سرویس دارد:
 
-- پورت `127.0.0.1:5432` روی میزبان.
-- volume نام‌دار `pgdata`.
-- healthcheck با `pg_isready`.
-- مقادیر پیش‌فرض دیتابیس/کاربر/رمز `ticketfarsi` برای توسعه.
+- `db`: PostgreSQL 17 Alpine با volume نام‌دار `pgdata` (نام واقعی `ticketfarsi_pgdata`)، healthcheck با `pg_isready` و پورت loopback `127.0.0.1:5432` برای ابزارهای میزبان.
+- `migrate`: image جداگانه با Prisma CLI؛ `prisma migrate deploy` و seed را اجرا می‌کند و با کد `0` تمام می‌شود.
+- `app`: image تولیدی Next.js؛ فقط پس از healthy شدن `db` و موفقیت `migrate` شروع می‌شود.
+
+`app` و `migrate` از شبکه داخلی Compose و hostname `db` استفاده می‌کنند. پورت دیتابیس به اینترنت باز نیست و فقط روی loopback میزبان منتشر می‌شود.
 
 دستورهای اصلی:
 
 ```bash
-docker compose up -d db
+docker compose up -d --build
 docker compose ps
-docker compose stop db
+docker compose logs migrate
+docker compose stop
+docker compose down
 ```
 
 > `docker compose down -v` حجم داده را حذف می‌کند. بدون پشتیبان و اجازه صریح اجرا نشود.
@@ -694,6 +720,9 @@ export function isOtpDeliveryConfigured(): boolean {
 | `npm run db:seed`                     | داده اولیه          |
 | `npm run db:studio`                   | Prisma Studio       |
 | `npm run db:migrate -- --name <name>` | migration جدید      |
+| `docker compose up -d --build`        | اجرای کامل تولیدی   |
+| `docker compose logs -f app`          | لاگ برنامه          |
+| `docker compose run --rm migrate`     | migration و seed    |
 
 قبل از commit یا تحویل، این ترتیب توصیه می‌شود:
 
@@ -773,7 +802,7 @@ npm run test:auth
 
 - `DATABASE_URL` خالی نباشد.
 - `AUTH_SECRET` و `OTP_PEPPER` حداقل ۳۲ کاراکتر باشند.
-- فایل `.env.local` در ریشه پروژه باشد.
+- فایل `.env` (Docker) یا `.env.local` (توسعه) در ریشه پروژه باشد.
 - `NEXT_PUBLIC_APP_URL` یک URL معتبر باشد.
 
 برنامه در `src/lib/env.ts` خطای فیلدها را در لاگ نشان می‌دهد و سپس متوقف می‌شود.
@@ -782,8 +811,9 @@ npm run test:auth
 
 - `docker compose ps` را بررسی کنید.
 - مطمئن شوید پورت `5432` آزاد است.
-- `DATABASE_URL` را با تنظیمات Docker Compose هماهنگ کنید.
-- `npm run db:deploy` را اجرا کنید.
+- `DATABASE_URL` را با تنظیمات Docker Compose هماهنگ کنید. در Docker، Compose آدرس `db:5432` را می‌سازد.
+- `docker compose logs migrate` را ببینید.
+- `docker compose run --rm migrate` را اجرا کنید.
 - `npm run db:generate` را اجرا کنید.
 - اگر `src/generated` وجود ندارد، این پوشه gitignored است و باید تولید شود.
 
@@ -836,6 +866,18 @@ npm run start -- --port 3001
 - اگر `npx prisma` مسدود شد، از `npx.cmd prisma` استفاده کنید.
 - مسیرها را با کوتیشن مناسب وارد کنید.
 
+### ۱۳.۱۰. مشکلات Docker
+
+**`migrate` با خطا متوقف می‌شود:** برنامه عمداً شروع نمی‌شود. `docker compose logs migrate` را ببینید. علت رایج، ناهماهنگی `POSTGRES_PASSWORD` با volume فعلی یا خطای migration است.
+
+**`app` unhealthy است:** `docker compose logs app` و `docker compose ps` را بررسی کنید. healthcheck از `/api/health` استفاده می‌کند و فقط liveness است؛ آماده بودن دیتابیس با موفقیت `migrate` تضمین می‌شود.
+
+**خطای اتصال به دیتابیس:** داخل کانتینر از `localhost` استفاده نکنید. Compose آدرس `db:5432` را تزریق می‌کند.
+
+**build روی Kiri متوقف می‌شود:** `kiri engine status` و `kiri builder check` را اجرا کنید و build را دوباره بزنید. imageهای ساخته‌شده را می‌توانید با `docker image ls` ببینید.
+
+**حذف داده:** فقط `docker compose down -v` یا حذف دستی volume داده را پاک می‌کند. `stop` و `down` بدون `-v` داده را نگه می‌دارند.
+
 ---
 
 ## ۱۴. محدودیت‌ها و فازهای بعدی
@@ -849,6 +891,8 @@ npm run start -- --port 3001
 - نشست JWT امن.
 - سرویس OTP با هش، انقضا، تلاش و rate limit.
 - تست‌های احراز هویت.
+- Docker production چندمرحله‌ای، non-root و Compose کامل.
+- migration و seed خودکار پیش از شروع app.
 
 ### ۱۴.۲. نیمه‌پیاده‌سازی‌شده
 
@@ -876,7 +920,6 @@ npm run start -- --port 3001
 - Audit Log UI.
 - تنظیمات ادمین.
 - ارسال ایمیل/SMS.
-- Docker production.
 - بازبینی امنیتی نهایی.
 
 ### ۱۴.۴. فازهای بعدی
@@ -888,7 +931,7 @@ npm run start -- --port 3001
 - فاز ۹: اعلان‌ها و Audit Log.
 - فاز ۱۰: تنظیمات ادمین.
 - فاز ۱۱: تست و بازبینی امنیتی.
-- فاز ۱۲: داکر.
+- فاز ۱۲: داکر ✅ (به‌صورت مستقل و پیش از فاز ۵ انجام شد).
 - فاز ۱۳: مستندات نهایی.
 
 این‌ها برنامه آینده هستند و نباید به‌عنوان قابلیت موجود مستند شوند.

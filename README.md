@@ -2,28 +2,74 @@
 
 سیستم مدیریت تیکت و پشتیبانی دوزبانه (فارسی / انگلیسی).
 
-> وضعیت: **فاز ۴ — احراز هویت با رمز عبور و OTP**. RBAC، مدیریت کاربران و تیکتینگ در فازهای بعدی اضافه می‌شوند.
+> وضعیت: **فاز ۴ — احراز هویت با رمز عبور و OTP**، همراه با **داکر‌سازی کامل (Docker Compose)**. RBAC، مدیریت کاربران و تیکتینگ در فازهای بعدی اضافه می‌شوند. فاز ۵ هنوز شروع نشده است.
 
 ## مستندات
 
-- [راهنمای کاربر (فارسی)](docs/USER_GUIDE.fa.md) — معرفی، نصب، رابط کاربری، ورود و عیب‌یابی.
-- [راهنمای توسعه‌دهنده (فارسی)](docs/DEVELOPER_GUIDE.fa.md) — معماری، دیتابیس، متغیرهای محیطی، APIها و تست.
+- [راهنمای کاربر (فارسی)](docs/USER_GUIDE.fa.md) — معرفی، نصب با Docker، رابط کاربری، ورود و عیب‌یابی.
+- [راهنمای توسعه‌دهنده (فارسی)](docs/DEVELOPER_GUIDE.fa.md) — معماری، دیتابیس، متغیرهای محیطی، Docker، APIها و تست.
 
 ## پیش‌نیازها
 
-- Node.js 24 LTS (استاندارد پروژه در `.nvmrc` و `engines`). نسخه نصب‌شده فعلی باید `>= 24` باشد.
-- npm
+برای اجرای تولیدی فقط این موارد لازم است:
 
-روی Windows دستورات را با `npm.cmd` اجرا کنید (اجرای `npm.ps1` ممکن است توسط ExecutionPolicy بلاک شود).
+- Docker Engine یا Kiri، همراه با Docker Compose.
+- Git (برای دریافت پروژه).
+- یک مرورگر مدرن.
 
-## نصب و اجرا
+Node.js، npm و PostgreSQL روی میزبان لازم نیستند؛ همه چیز داخل کانتینر اجرا می‌شود.
+
+برای توسعه محلی و اجرای اسکریپت‌های `npm`، Node.js 24 LTS (مطابق `.nvmrc` و `engines`) نیز لازم است. روی Windows دستورات npm را با `npm.cmd` اجرا کنید.
+
+## نصب و اجرا با Docker
+
+```powershell
+Copy-Item .env.example .env
+# AUTH_SECRET و OTP_PEPPER را در .env وارد کنید و POSTGRES_PASSWORD را تغییر دهید.
+docker compose up -d --build
+docker compose ps
+```
+
+سپس باز کنید:
+
+- برنامه: <http://localhost:3000>
+- صفحه ورود: <http://localhost:3000/login>
+- بررسی سلامت: <http://localhost:3000/api/health>
+
+در اولین اجرا، سرویس یک‌باره‌ی `migrate` پس از healthy شدن PostgreSQL، migrationها را اعمال و seed را اجرا می‌کند و تنها پس از موفقیت آن، سرویس `app` شروع می‌شود. داده‌های PostgreSQL در volume نام‌دار `ticketfarsi_pgdata` باقی می‌مانند.
+
+> برای ساخت secret:
+>
+> ```bash
+> node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"
+> ```
+>
+> این دستور را دو بار اجرا کنید و هر خروجی را در یکی از `AUTH_SECRET` یا `OTP_PEPPER` قرار دهید.
+
+دستورهای اصلی:
+
+| دستور                             | کار                                                  |
+| --------------------------------- | ---------------------------------------------------- |
+| `docker compose up -d --build`    | ساخت imageها و اجرای برنامه و دیتابیس                |
+| `docker compose ps`               | وضعیت و health سرویس‌ها                              |
+| `docker compose logs -f app`      | مشاهده زنده لاگ برنامه                               |
+| `docker compose logs migrate`     | نتیجه migration و seed                               |
+| `docker compose stop`             | توقف کانتینرها بدون حذف داده                         |
+| `docker compose down`             | حذف کانتینرها و شبکه، بدون حذف volume                |
+| `docker compose down -v`          | **حذف volume و همه داده‌ها؛ فقط با پشتیبان و اجازه** |
+| `docker compose up -d --build`    | به‌روزرسانی پس از `git pull`                         |
+| `docker compose run --rm migrate` | اجرای دستی migrationها و seed                        |
+
+توقف کانتینرها داده را پاک نمی‌کند. فقط `down -v` (یا حذف دستی volume) داده‌ها را از بین می‌برد.
+
+## اجرای محیط توسعه (اختیاری)
 
 ```bash
 npm install
 npm run dev
 ```
 
-سپس <http://localhost:3000> و <http://localhost:3000/api/health>.
+این روش برای توسعه است و به Node.js و در دسترس بودن دیتابیس روی `localhost:5432` نیاز دارد. اجرای تولیدی از Docker استفاده می‌کند.
 
 ## اسکریپت‌ها
 
@@ -40,28 +86,39 @@ npm run dev
 
 ## متغیرهای محیطی
 
-فایل `.env.example` را به `.env.local` کپی کنید. اعتبارسنجی با Zod در `src/lib/env.ts` انجام می‌شود و برنامه با مقدار نامعتبر بالا نمی‌آید.
+برای Docker فایل `.env.example` را به `.env` و برای توسعه محلی به `.env.local` کپی کنید. اعتبارسنجی با Zod در `src/lib/env.ts` انجام می‌شود و برنامه با مقدار نامعتبر بالا نمی‌آید.
 
-| متغیر                 | ضروری | توضیح                                              |
-| --------------------- | ----- | -------------------------------------------------- |
-| `DATABASE_URL`        | بله   | رشته اتصال PostgreSQL                              |
-| `AUTH_SECRET`         | بله   | امضای JWT نشست Auth.js (حداقل ۳۲ کاراکتر)          |
-| `OTP_PEPPER`          | بله   | کلید سمت سرور برای hash کردن کدهای OTP             |
-| `NEXTAUTH_URL`        | خیر   | آدرس پایه Auth.js، پیش‌فرض `http://localhost:3000` |
-| `NEXT_PUBLIC_APP_URL` | خیر   | آدرس پایه برنامه، پیش‌فرض `http://localhost:3000`  |
+| متغیر                 | ضروری        | توضیح                                              |
+| --------------------- | ------------ | -------------------------------------------------- |
+| `DATABASE_URL`        | بله (توسعه)  | رشته اتصال PostgreSQL برای ابزارهای میزبان         |
+| `AUTH_SECRET`         | بله          | امضای JWT نشست Auth.js (حداقل ۳۲ کاراکتر)          |
+| `OTP_PEPPER`          | بله          | کلید سمت سرور برای hash کردن کدهای OTP             |
+| `POSTGRES_PASSWORD`   | بله (Docker) | رمز دیتابیس؛ باید با volume فعلی هماهنگ باشد       |
+| `POSTGRES_DB`         | خیر          | نام دیتابیس، پیش‌فرض `ticketfarsi`                 |
+| `POSTGRES_USER`       | خیر          | کاربر دیتابیس، پیش‌فرض `ticketfarsi`               |
+| `APP_PORT`            | خیر          | پورت میزبان برنامه، پیش‌فرض `3000`                 |
+| `NEXTAUTH_URL`        | خیر          | آدرس پایه Auth.js، پیش‌فرض `http://localhost:3000` |
+| `NEXT_PUBLIC_APP_URL` | خیر          | آدرس پایه برنامه، پیش‌فرض `http://localhost:3000`  |
 
 برای تولید هر secret: `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"`.
 ارسال OTP (SMTP/SMS) در فاز ۴ پیکربندی نشده است؛ شروع جریان OTP با پاسخ `503` بسته می‌شود و کد خام هرگز log نمی‌شود.
 
 ## دیتابیس
 
-PostgreSQL 17 با Docker Compose اجرا می‌شود؛ PostgreSQL بومی نصب نمی‌شود. Docker Desktop باید نصب و در حال اجرا باشد.
+PostgreSQL 17 داخل Docker Compose (سرویس `db`) اجرا می‌شود؛ PostgreSQL بومی نصب نمی‌شود. در اجرای تولیدی، داده در volume ماندگار `ticketfarsi_pgdata` ذخیره می‌شود و پورت دیتابیس فقط روی loopback میزبان (`127.0.0.1:5432`) باز است تا ابزارهای توسعه و تست میزبان بتوانند وصل شوند.
+
+در اجرای Docker، migration و seed به‌صورت خودکار توسط سرویس `migrate` انجام می‌شوند. برای اجرای دستی:
 
 ```bash
-docker compose up -d db
-cp .env.example .env.local   # روی Windows: Copy-Item .env.example .env.local
-npm run db:deploy            # اعمال migrationها
-npm run db:seed              # دسته‌بندی‌های اولیه
+docker compose run --rm migrate
+```
+
+برای توسعه‌ی schema روی میزبان (نیازمند Node.js):
+
+```bash
+npm run db:migrate -- --name <name>
+npm run db:deploy
+npm run db:seed
 ```
 
 | دستور                                 | کار                      |
@@ -91,7 +148,10 @@ src/actions      Server Actionها
 src/components   کامپوننت‌های UI و layout
 src/i18n         واژه‌نامه‌ها، locale و جهت متن
 src/lib          زیرساخت مشترک (env، auth، otp، repositories، validation)
+prisma           schema، migrationها و seed
 docs             مستندات معماری و تصمیم‌ها
+Dockerfile       build چندمرحله‌ای تولیدی
+docker-compose.yml  سرویس‌های db، migrate و app
 ```
 
 جزئیات در [`docs/architecture.md`](docs/architecture.md).
@@ -120,5 +180,5 @@ docs             مستندات معماری و تصمیم‌ها
 9. اعلان‌ها و Audit Log
 10. تنظیمات ادمین
 11. تست و بازبینی امنیتی
-12. داکر
+12. داکر ✅ (به‌صورت مستقل و پیش از فاز ۵ انجام شد)
 13. مستندات نهایی

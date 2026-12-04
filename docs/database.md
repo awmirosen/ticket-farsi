@@ -1,17 +1,18 @@
 # دیتابیس TICKETFARSI
 
-نسخه ۱ — پایان فاز ۲.
+نسخه ۲ — پس از داکر‌سازی مستقل.
 
 ## ۱. نمای کلی
 
 - Prisma ORM 7.10.1 با driver adapter `@prisma/adapter-pg`.
 - PostgreSQL 17 در Docker Compose (سرویس `db`).
 - هیچ PostgreSQL بومی روی ویندوز نصب نمی‌شود؛ دیتابیس فقط در کانتینر اجرا می‌شود.
-- کد اپلیکیشن از طریق `DATABASE_URL` به پورت `5432` میزبان وصل می‌شود.
+- اپلیکیشن داخل شبکه Docker از hostname `db` و پورت `5432` به دیتابیس وصل می‌شود؛ `localhost` فقط برای ابزارهای میزبان استفاده می‌شود.
+- داده در volume نام‌دار `ticketfarsi_pgdata` ماندگار است.
 
 ## ۲. پیش‌نیاز
 
-Docker Desktop (یا Docker Engine + Compose plugin) باید نصب و در حال اجرا باشد.
+Docker Engine یا Kiri همراه با Compose plugin باید نصب و در حال اجرا باشد.
 
 ```bash
 docker --version
@@ -23,27 +24,26 @@ docker compose version
 ## ۳. راه‌اندازی
 
 ```bash
-# ۱. دیتابیس
-docker compose up -d db
-docker compose ps          # وضعیت healthy
+# ۱. متغیرهای محیطی
+cp .env.example .env
 
-# ۲. متغیرهای محیطی
-# .env.example را به .env.local کپی کنید (DATABASE_URL از قبل مقدار dev دارد)
+# ۲. ساخت و اجرای کامل (db + migrate + app)
+docker compose up -d --build
 
-# ۳. کلاینت Prisma (postinstall هم انجام می‌شود)
-npm run db:generate
-
-# ۴. اعمال migration
-npm run db:deploy
-
-# ۵. داده اولیه (دسته‌بندی‌ها)
-npm run db:seed
+# ۳. بررسی وضعیت
+docker compose ps
+docker compose logs migrate
 ```
+
+سرویس `migrate` پس از healthy شدن `db` به‌صورت خودکار `prisma migrate deploy` و seed را اجرا می‌کند. سرویس `app` فقط پس از موفقیت آن شروع می‌شود.
 
 دستورهای روزمره:
 
 | دستور                                 | کار                                           |
 | ------------------------------------- | --------------------------------------------- |
+| `docker compose up -d --build`        | اجرای کامل تولیدی                             |
+| `docker compose run --rm migrate`     | migration و seed دستی                         |
+| `docker compose logs migrate`         | نتیجه migration                               |
 | `npm run db:generate`                 | تولید Prisma Client در `src/generated/prisma` |
 | `npm run db:validate`                 | اعتبارسنجی schema                             |
 | `npm run db:migrate -- --name <name>` | ساخت migration جدید در محیط توسعه             |
@@ -51,7 +51,7 @@ npm run db:seed
 | `npm run db:seed`                     | اجرای `prisma/seed.ts`                        |
 | `npm run db:studio`                   | Prisma Studio                                 |
 
-توقف: `docker compose stop db`. حذف کامل داده: `docker compose down -v` — فقط با اجازه صریح.
+توقف: `docker compose stop` یا `docker compose down`. حذف کامل داده: `docker compose down -v` — فقط با اجازه صریح و پشتیبان.
 
 ## ۴. تنظیمات Prisma 7
 
@@ -111,7 +111,8 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 - `20261203152000_review_fixes`: `User.phone`، بازسازی `TicketAttachment`، `Restrict` برای `TicketHistory`، index جدید OTP و CHECK constraintها.
 - `migration_lock.toml` provider را `postgresql` نگه می‌دارد.
 - migration دستی ویرایش نمی‌شود؛ تغییر schema → migration جدید.
-- هیچ‌کدام از دو migration هنوز روی دیتابیس واقعی اجرا نشده‌اند (Docker نصب نیست).
+- هر دو migration در محیط داکر روی دیتابیس PostgreSQL اعمال شده‌اند.
+- در Docker، `prisma migrate deploy` از طریق سرویس `migrate` و پیش از شروع `app` اجرا می‌شود.
 
 ## ۷. Seed
 
@@ -125,5 +126,6 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 
 ## ۹. محدودیت‌های فعلی
 
-- اجرای واقعی migration/seed نیازمند Docker است و در محیط فعلی (بدون Docker) انجام نشده است.
+- PostgreSQL فقط از طریق شبکه Docker و loopback میزبان در دسترس است؛ اتصال مستقیم از اینترنت وجود ندارد.
 - هیچ جدول یا منطق auth، RBAC، تیکت یا پیام در این فاز استفاده نمی‌شود؛ فقط ساختار داده تعریف شده است.
+- backup خودکار در Compose تعریف نشده است؛ پشتیبان‌گیری دستی در راهنمای کاربر توضیح داده شده است.
