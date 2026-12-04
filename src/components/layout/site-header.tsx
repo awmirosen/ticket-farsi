@@ -1,15 +1,20 @@
 import Link from "next/link";
+import { getServerSession } from "next-auth";
 
+import { AuthMenu } from "@/components/auth/auth-menu";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import type { Dictionary, Locale } from "@/i18n/config";
+import { authOptions } from "@/lib/auth/options";
 
 type SiteHeaderProps = {
   locale: Locale;
   dictionary: Dictionary;
 };
 
-export function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
+export async function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
+  const session = await getServerSession(authOptions);
+
   return (
     <header className="border-b border-border bg-surface/80 backdrop-blur">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-4">
@@ -29,6 +34,7 @@ export function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
         <div className="flex items-center gap-2">
           <LocaleSwitcher locale={locale} label={dictionary.common.selectLanguage} />
           <ThemeToggle label={dictionary.common.toggleTheme} />
+          <AuthMenu user={session?.user ?? null} dictionary={dictionary.auth} />
         </div>
       </div>
     </header>

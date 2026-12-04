@@ -20,12 +20,14 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "test:auth": "node --env-file=.env.local --import tsx --test tests/auth/auth.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "next": "16.5.0",
+    "next-auth": "4.24.15",
     "next-themes": "0.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
