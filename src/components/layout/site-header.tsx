@@ -1,0 +1,36 @@
+import Link from "next/link";
+
+import { LocaleSwitcher } from "@/components/layout/locale-switcher";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
+import type { Dictionary, Locale } from "@/i18n/config";
+
+type SiteHeaderProps = {
+  locale: Locale;
+  dictionary: Dictionary;
+};
+
+export function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
+  return (
+    <header className="border-b border-border bg-surface/80 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-4">
+        <Link href="/" className="flex items-center gap-3 rounded-md">
+          <span
+            aria-hidden="true"
+            className="grid size-9 place-items-center rounded-card bg-primary text-sm font-bold text-primary-foreground"
+          >
+            TF
+          </span>
+          <span className="flex flex-col leading-tight">
+            <span className="text-sm font-bold tracking-wide">{dictionary.common.brand}</span>
+            <span className="text-xs text-muted">{dictionary.common.tagline}</span>
+          </span>
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <LocaleSwitcher locale={locale} label={dictionary.common.selectLanguage} />
+          <ThemeToggle label={dictionary.common.toggleTheme} />
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -1,6 +1,6 @@
 # معماری TICKETFARSI
 
-نسخه ۱ — پایان فاز ۱.
+نسخه ۲ — پایان فاز ۳.
 
 ## ۱. نمای کلی
 
@@ -60,16 +60,27 @@ PostgreSQL
 
 - توکن‌های رنگ semantic: `background`, `surface`, `surface-muted`, `foreground`, `muted`, `border`, `primary`, `danger`, `success`, `warning`, `ring`.
 - کامپوننت‌ها از utilityهای تولیدشده استفاده می‌کنند (`bg-surface`, `text-muted`, ...)؛ رنگ خام در کامپوننت hardcode نمی‌شود.
-- dark mode فعلاً بر اساس `prefers-color-scheme`؛ سوییچ کاربر در فاز ۳ با `next-themes` اضافه می‌شود.
-- جهت RTL/LTR و locale در فاز ۳.
+- dark mode با کلاس `.dark` روی `<html>` و `next-themes`؛ پیش‌فرض «سیستم» است و کاربر می‌تواند روشن/تاریک را انتخاب کند.
+- فونت Vazirmatn با `next/font/google` و `--font-vazirmatn`؛ fallback سیستمی برای فارسی و لاتین.
+- جهت RTL/LTR از `dir` روی `<html>` می‌آید و با utilityهای منطقی (`ms/me`, `ps/pe`, `start/end`) نوشته می‌شود.
 
-## ۶. قالب لایه‌ها (فازهای بعد)
+## ۶. دوزبانگی (فاز ۳)
+
+- زبان پیش‌فرض `fa` است؛ `en` نیز پشتیبانی می‌شود.
+- بدون prefix در URL: زبان در کوکی `ticketfarsi_locale` نگه داشته می‌شود و در Server Componentها با `getLocale()` خوانده می‌شود. صفحه و layout به‌صورت dynamic رندر می‌شوند.
+- واژه‌نامه‌ها در `src/i18n/config.ts` تایپ شده‌اند؛ انگلیسی باید ساختار فارسی را کامل کند. رشتهٔ رابط در کامپوننت hardcode نمی‌شود.
+- سوییچر زبان یک فرم با Server Action است (`src/actions/set-locale.ts`)؛ بدون JavaScript اضافی کار می‌کند.
+- `lang` و `dir` روی `<html>` از locale می‌آیند؛ متادیتا هم با همان locale تولید می‌شود.
+- نام زبان‌ها در سوییچر به زبان خودشان است (فارسی / English) و ترجمه نمی‌شوند.
+
+## ۷. قالب لایه‌ها (فازهای بعد)
 
 ```
 src/
   app/            مسیرها و route handlerها
   actions/        Server Actionهای نازک
   components/     ui، layout، tickets، forms، charts
+  i18n/           واژه‌نامه‌ها، locale و جهت متن
   lib/
     auth/         پیکربندی Auth.js، guardها، permissions
     otp/          production, hashing, channels, providers
