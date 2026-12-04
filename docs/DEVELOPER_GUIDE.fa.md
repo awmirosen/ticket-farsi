@@ -1,0 +1,926 @@
+# راهنمای توسعه‌دهنده TICKETFARSI
+
+نسخه مستند: پایان فاز ۴
+مخاطب: توسعه‌دهندگان، اپراتورها و نگهدارندگان پروژه
+وضعیت: پایه پروژه، دیتابیس، رابط دوزبانه و احراز هویت پیاده‌سازی شده‌اند. قابلیت‌های تیکت، RBAC و مدیریت کاربران هنوز پیاده‌سازی نشده‌اند.
+
+این سند راهنمای فنی پروژه است. برای راهنمای کاربران و مراحل استفاده روزمره، [`USER_GUIDE.fa.md`](./USER_GUIDE.fa.md) را ببینید.
+
+## فهرست
+
+1. [نمای کلی](#۱-نمای-کلی)
+2. [پشته فناوری](#۲-پشته-فناوری)
+3. [معماری](#۳-معماری)
+4. [ساختار پروژه](#۴-ساختار-پروژه)
+5. [راه‌اندازی محیط توسعه](#۵-راهاندازی-محیط-توسعه)
+6. [متغیرهای محیطی](#۶-متغیرهای-محیطی)
+7. [دیتابیس](#۷-دیتابیس)
+8. [احراز هویت](#۸-احراز-هویت)
+9. [مسیرها و APIها](#۹-مسیرها-و-apiها)
+10. [رابط کاربری، i18n و تم](#۱۰-رابط-کاربری-i18n-و-تم)
+11. [اسکریپت‌ها و کنترل کیفیت](#۱۱-اسکریپتها-و-کنترل-کیفیت)
+12. [تست‌ها](#۱۲-تستها)
+13. [عیب‌یابی فنی](#۱۳-عیبیابی-فنی)
+14. [محدودیت‌ها و فازهای بعدی](#۱۴-محدودیتها-و-فازهای-بعدی)
+15. [منابع داخلی](#۱۵-منابع-داخلی)
+
+---
+
+## ۱. نمای کلی
+
+TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router است. بک‌اند جداگانه‌ای وجود ندارد؛ Route Handlerها و Server Componentها در همان پروژه Next.js اجرا می‌شوند.
+
+در پایان فاز ۴ این بخش‌ها وجود دارند:
+
+- رابط فارسی/انگلیسی با RTL/LTR و تم روشن/تاریک.
+- صفحه اصلی، سربرگ، فوتر و صفحه ورود.
+- PostgreSQL 17 در Docker و Prisma 7 با driver adapter.
+- احراز هویت با Auth.js v4 و دو پرووایدر `password` و `otp`.
+- نشست JWT رمزنگاری‌شده در کوکی HttpOnly.
+- سرویس OTP مستقل با هش، انقضا، تلاش محدود، مصرف یک‌باره و rate limit.
+- تست‌های خودکار احراز هویت.
+
+در پایان فاز ۴ این بخش‌ها **وجود ندارند**:
+
+- ثبت‌نام و مدیریت کاربران.
+- RBAC و بررسی مجوز.
+- بازیابی رمز عبور.
+- ساخت و مدیریت تیکت.
+- ارسال واقعی OTP با ایمیل یا پیامک.
+- داشبورد، اعلان و Audit Log قابل استفاده.
+
+جداول دیتابیس مربوط به تیکت و اعلان از فاز ۲ وجود دارند، اما کد کسب‌وکار آن‌ها هنوز نوشته نشده است. وجود جدول به معنای وجود قابلیت نیست.
+
+---
+
+## ۲. پشته فناوری
+
+| مورد                 | نسخه                | توضیح                                               |
+| -------------------- | ------------------- | --------------------------------------------------- |
+| Node.js              | `>=24.0.0`          | در `.nvmrc` مقدار `24` و در `package.json` حداقل ۲۴ |
+| Next.js              | `16.5.0`            | App Router و Turbopack                              |
+| React                | `19.3.1`            | React و React DOM                                   |
+| TypeScript           | `5.9.3`             | حالت strict                                         |
+| Tailwind CSS         | `4.3.5`             | پیکربندی CSS-first                                  |
+| Zod                  | `4.6.7`             | اعتبارسنجی ورودی و محیط                             |
+| Prisma               | `7.10.1`            | ORM و migration                                     |
+| `@prisma/adapter-pg` | `7.10.1`            | driver adapter برای PostgreSQL                      |
+| PostgreSQL           | `17-alpine`         | سرویس Docker                                        |
+| Auth.js              | `next-auth@4.24.15` | عمداً v4؛ v5 در زمان تصمیم beta بود                  |
+| next-themes          | `0.4.6`             | مدیریت تم                                           |
+| ESLint               | `9.39.5`            | flat config                                         |
+| Prettier             | `3.10.2`            | فرمت‌بندی                                           |
+
+نسخه‌ها در `package.json` پین شده‌اند. ارتقای نسخه بدون تصمیم و تأیید جداگانه انجام نمی‌شود.
+
+---
+
+## ۳. معماری
+
+### ۳.۱. جریان کلی
+
+```
+مرورگر
+  │
+  ├─ Server Components / Client Components
+  │
+  ├─ Server Actions            (مثل تغییر زبان)
+  ├─ Route Handlers            (Health، Auth، OTP Request)
+  │
+  ├─ لایه Auth / OTP / Validation
+  │
+  ├─ Repository Layer          (کوئری‌های Prisma)
+  │
+  └─ PostgreSQL 17
+```
+
+### ۳.۲. قواعد لایه‌ها
+
+- **Server Component پیش‌فرض است.** Client Component فقط برای تعامل مرورگری استفاده می‌شود؛ مثل فرم ورود، تغییر تم و دکمه خروج.
+- **Server Action** برای تغییر زبان استفاده می‌شود.
+- **Route Handler** برای Health، Auth.js و درخواست OTP استفاده می‌شود.
+- **اعتبارسنجی نهایی همیشه سمت سرور است.** Zod برای ایمیل، شماره موبایل، رمز و کد استفاده می‌شود.
+- **دسترسی داده در Repositoryها** انجام می‌شود؛ سرویس‌ها مستقیماً از Prisma استفاده نمی‌کنند، مگر در نقاطی که منطق تراکنش ایجاب کند.
+- **خطاهای عمومی** به کاربر نشان داده می‌شوند و جزئیات داخلی در پاسخ API یا رابط قرار نمی‌گیرد.
+- **بک‌اند جداگانه وجود ندارد.** همه چیز در یک پروژه Next.js است.
+
+### ۳.۳. تصمیم‌های معماری ثابت
+
+- Auth.js v4 انتخاب شده است و در حالت maintenance قرار دارد؛ این یک انتخاب آگاهانه برای پایداری است.
+- پرووایدر `Credentials` فقط با `session.strategy: "jwt"` کار می‌کند.
+- Prisma Adapter برای Auth.js استفاده نمی‌شود؛ با Credentials + JWT ضرورتی ندارد و سازگاری رسمی آن با Prisma 7 اعلام نشده است.
+- OTP از Auth.js جدا است. Auth.js فقط بررسی نهایی کد را انجام می‌دهد.
+- Email Provider خود Auth.js فعال نیست.
+
+---
+
+## ۴. ساختار پروژه
+
+```
+.
+├─ docs/
+│  ├─ architecture.md          تصمیم‌های معماری
+│  ├─ database.md              جزئیات دیتابیس
+│  ├─ USER_GUIDE.fa.md         راهنمای کاربر
+│  └─ DEVELOPER_GUIDE.fa.md    همین سند
+├─ prisma/
+│  ├─ schema.prisma            ۱۴ مدل و ۷ enum
+│  ├─ migrations/              migrationهای PostgreSQL
+│  └─ seed.ts                  داده اولیه دسته‌بندی‌ها
+├─ src/
+│  ├─ app/
+│  │  ├─ layout.tsx            layout سراسری، locale، تم
+│  │  ├─ page.tsx              صفحه اصلی
+│  │  ├─ login/page.tsx        صفحه ورود
+│  │  ├─ globals.css           توکن‌های رنگ و Tailwind
+│  │  └─ api/
+│  │     ├─ health/route.ts
+│  │     └─ auth/
+│  │        ├─ [...nextauth]/route.ts
+│  │        └─ otp/request/route.ts
+│  ├─ actions/set-locale.ts
+│  ├─ components/
+│  │  ├─ auth/                 فرم ورود و منوی حساب
+│  │  ├─ layout/               سربرگ، زبان، تم
+│  │  └─ ui/button.tsx
+│  ├─ i18n/                    واژه‌نامه و خواندن locale
+│  ├─ lib/
+│  │  ├─ auth/                 پیکربندی Auth.js و منطق ورود
+│  │  ├─ otp/                  سرویس OTP و لایه ارسال
+│  │  ├─ repositories/         دسترسی داده
+│  │  ├─ security/             rate limit
+│  │  ├─ validation/           اسکیماهای Zod
+│  │  ├─ db.ts                 Prisma Client
+│  │  ├─ env.ts                اعتبارسنجی محیط
+│  │  └─ utils.ts
+│  ├─ generated/prisma/        کد تولیدشده Prisma (gitignored)
+│  └─ types/next-auth.d.ts     تایپ‌های Session و JWT
+├─ tests/auth/auth.test.ts
+├─ docker-compose.yml
+├─ prisma.config.ts
+├─ next.config.ts
+├─ package.json
+└─ .env.example
+```
+
+پوشه‌ها فقط زمانی ساخته می‌شوند که کد واقعی داشته باشند. `src/lib/services` فعلاً وجود ندارد؛ منطق auth در `src/lib/auth` و `src/lib/otp` است.
+
+---
+
+## ۵. راه‌اندازی محیط توسعه
+
+### ۵.۱. پیش‌نیازها
+
+- Node.js 24 LTS یا جدیدتر.
+- npm.
+- Docker Desktop یا Docker Engine + Compose plugin.
+- Git.
+
+بررسی:
+
+```bash
+node --version
+npm --version
+docker --version
+docker compose version
+```
+
+در Windows اگر `npm` با ExecutionPolicy مسدود شد، از `npm.cmd` استفاده کنید.
+
+### ۵.۲. نصب
+
+```bash
+git clone <repository-url>
+cd ticketfarsi
+npm install
+```
+
+`postinstall` به‌صورت خودکار `prisma generate` را اجرا می‌کند. اگر کلاینت Prisma ساخته نشد:
+
+```bash
+npm run db:generate
+```
+
+### ۵.۳. محیط
+
+```bash
+cp .env.example .env.local
+```
+
+در Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+حداقل مقدارهای ضروری:
+
+```dotenv
+DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/ticketfarsi?schema=public
+AUTH_SECRET=...
+OTP_PEPPER=...
+```
+
+برای تولید secret:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"
+```
+
+این دستور را برای `AUTH_SECRET` و `OTP_PEPPER` جداگانه اجرا کنید. مقدارها باید حداقل ۳۲ کاراکتر باشند.
+
+### ۵.۴. دیتابیس
+
+```bash
+docker compose up -d db
+docker compose ps
+npm run db:deploy
+npm run db:seed
+```
+
+`db:deploy` migrationهای موجود را اعمال می‌کند. `db:seed` چهار دسته‌بندی اولیه را با `upsert` می‌سازد.
+
+برای توسعه schema:
+
+```bash
+npm run db:migrate -- --name <migration-name>
+```
+
+این دستور فقط در محیط توسعه استفاده شود. در production از `db:deploy` استفاده کنید.
+
+### ۵.۵. اجرا
+
+```bash
+npm run dev
+```
+
+آدرس‌ها:
+
+- <http://localhost:3000>
+- <http://localhost:3000/login>
+- <http://localhost:3000/api/health>
+
+### ۵.۶. build تولیدی
+
+```bash
+npm run build
+npm run start
+```
+
+برای پورت دیگر:
+
+```bash
+npm run start -- --port 3001
+```
+
+پیش از build تولیدی، متغیرهای محیطی، دسترسی دیتابیس و migrationها را بررسی کنید.
+
+---
+
+## ۶. متغیرهای محیطی
+
+اعتبارسنجی متغیرهای سمت برنامه در `src/lib/env.ts` با Zod انجام می‌شود. برنامه با مقدار نامعتبر بالا نمی‌آید و خطای فیلدها را در لاگ نمایش می‌دهد.
+
+| متغیر                 | ضروری | پیش‌فرض                 | کاربرد                                                             |
+| --------------------- | ----- | ----------------------- | ------------------------------------------------------------------ |
+| `NODE_ENV`            | خیر   | `development`           | حالت اجرا؛ Next.js در build/start مقدار production را تنظیم می‌کند |
+| `NEXT_PUBLIC_APP_URL` | خیر   | `http://localhost:3000` | آدرس پایه برای metadata و لینک‌ها؛ باید URL معتبر باشد             |
+| `DATABASE_URL`        | بله   | —                       | رشته اتصال PostgreSQL برای Prisma                                  |
+| `AUTH_SECRET`         | بله   | —                       | امضا و رمزنگاری JWT نشست Auth.js؛ حداقل ۳۲ کاراکتر                 |
+| `OTP_PEPPER`          | بله   | —                       | کلید HMAC برای هش کردن کدهای OTP؛ حداقل ۳۲ کاراکتر                 |
+| `NEXTAUTH_URL`        | خیر*  | —                       | آدرس پایه Auth.js برای callbackها؛ در production توصیه می‌شود      |
+| `POSTGRES_DB`         | خیر   | `ticketfarsi`           | فقط برای Docker Compose                                            |
+| `POSTGRES_USER`       | خیر   | `ticketfarsi`           | فقط برای Docker Compose                                            |
+| `POSTGRES_PASSWORD`   | خیر   | `ticketfarsi`           | فقط برای Docker Compose؛ در تولید تغییر دهید                       |
+| `SMTP_*`              | خیر   | —                       | فعلاً استفاده نمی‌شود؛ فقط placeholder در `.env.example`            |
+
+\* `NEXTAUTH_URL` در `src/lib/env.ts` اعتبارسنجی نمی‌شود، اما Auth.js آن را می‌خواند. در محیط تولید باید با آدرس عمومی و `NEXT_PUBLIC_APP_URL` هماهنگ باشد.
+
+### ۶.۱. نکات امنیتی
+
+- `AUTH_SECRET` و `OTP_PEPPER` را در Git، لاگ یا مستندات قرار ندهید.
+- برای هر محیط (توسعه، staging، production) secret جداگانه بسازید.
+- تغییر `AUTH_SECRET` همه نشست‌های فعلی را بی‌اعتبار می‌کند.
+- تغییر `OTP_PEPPER` کدهای OTP فعال قبلی را بی‌اعتبار می‌کند.
+- `.env.local` در `.gitignore` است.
+- `.env.example` فقط placeholder دارد و نباید secret واقعی در آن نوشته شود.
+- `POSTGRES_PASSWORD` پیش‌فرض فقط برای توسعه محلی است.
+
+### ۶.۲. متغیرهای SMTP
+
+در `.env.example` این متغیرها به‌صورت کامنت وجود دارند:
+
+```dotenv
+# SMTP_HOST=
+# SMTP_PORT=
+# SMTP_USER=
+# SMTP_PASSWORD=
+# SMTP_FROM=
+```
+
+**این متغیرها در کد فاز ۴ خوانده نمی‌شوند.** تنظیم آن‌ها باعث فعال شدن OTP نمی‌شود. لایه ارسال در `src/lib/otp/delivery.ts` عمداً بسته است و `isOtpDeliveryConfigured()` مقدار `false` برمی‌گرداند.
+
+---
+
+## ۷. دیتابیس
+
+### ۷.۱. PostgreSQL و Docker
+
+`docker-compose.yml` یک سرویس `db` با PostgreSQL 17 Alpine تعریف می‌کند:
+
+- پورت `127.0.0.1:5432` روی میزبان.
+- volume نام‌دار `pgdata`.
+- healthcheck با `pg_isready`.
+- مقادیر پیش‌فرض دیتابیس/کاربر/رمز `ticketfarsi` برای توسعه.
+
+دستورهای اصلی:
+
+```bash
+docker compose up -d db
+docker compose ps
+docker compose stop db
+```
+
+> `docker compose down -v` حجم داده را حذف می‌کند. بدون پشتیبان و اجازه صریح اجرا نشود.
+
+### ۷.۲. Prisma 7
+
+- `prisma/schema.prisma` فقط `provider = "postgresql"` دارد؛ URL در `prisma.config.ts` تنظیم می‌شود.
+- Prisma 7 فایل `.env` را خودکار نمی‌خواند. `prisma.config.ts` با `process.loadEnvFile` فایل‌های `.env` و `.env.local` را بارگذاری می‌کند؛ `.env.local` اولویت دارد.
+- کلاینت در `src/generated/prisma` تولید می‌شود و در Git نیست.
+- `src/lib/db.ts` از `PrismaPg` استفاده می‌کند. Prisma 7 بدون driver adapter کار نمی‌کند.
+- یک نمونه `PrismaClient` در development روی `globalThis` نگه داشته می‌شود تا hot reload اتصال‌ها را تمام نکند.
+
+دستورها:
+
+```bash
+npm run db:generate
+npm run db:validate
+npm run db:deploy
+npm run db:seed
+npm run db:studio
+npm run db:migrate -- --name <name>
+```
+
+### ۷.۳. مدل‌ها
+
+Schema فعلی ۱۴ مدل و ۷ enum دارد:
+
+| مدل                         | نقش فعلی                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `User`                      | کاربر، ایمیل یکتا، موبایل اختیاری، `passwordHash` اختیاری، نقش، فعال/غیرفعال |
+| `PasswordResetToken`        | ساختار توکن بازیابی رمز؛ منطق و UI ندارد                                     |
+| `OtpCode`                   | کد هش‌شده، کانال EMAIL/SMS، انقضا، تلاش، زمان مصرف                           |
+| `RateLimitCounter`          | شمارنده پنجره زمانی برای ورود و OTP                                          |
+| `TicketCategory`            | دسته‌بندی تیکت                                                               |
+| `TicketCategoryTranslation` | نام دسته‌بندی به تفکیک زبان                                                  |
+| `Ticket`                    | ساختار تیکت؛ منطق ندارد                                                      |
+| `TicketMessage`             | پیام عمومی یا یادداشت داخلی؛ منطق ندارد                                      |
+| `TicketAttachment`          | پیوست متصل به پیام؛ آپلود ندارد                                              |
+| `TicketHistory`             | تاریخچه تغییرات؛ منطق ندارد                                                  |
+| `Notification`              | اعلان درون‌برنامه‌ای؛ منطق ندارد                                             |
+| `AuditLog`                  | رویدادهای حسابرسی؛ منطق ندارد                                                |
+| `SystemSetting`             | تنظیمات کلید/مقدار JSON                                                      |
+| `AuthProviderSetting`       | تنظیمات provider پیامک؛ منطق ندارد                                           |
+
+Enumها: `Role`، `TicketStatus`، `TicketPriority`، `MessageType`، `OtpChannel`، `OtpPurpose`، `NotificationType`.
+
+نقش‌ها: `USER`، `SUPPORT_AGENT`، `ADMIN`. نقش در JWT و Session ذخیره می‌شود، اما هنوز هیچ guard یا permission check وجود ندارد.
+
+### ۷.۴. Migrationها
+
+دو migration وجود دارد:
+
+1. `20261203143513_init` — ساخت enumها، ۱۴ جدول، indexها و foreign keyها.
+2. `20261203152000_review_fixes` — افزودن `User.phone`، بازسازی پیوست‌ها، `Restrict` برای تاریخچه، index OTP و CHECK constraintها.
+
+قیدهای سطح دیتابیس:
+
+- `OtpCode.attempts >= 0`
+- `RateLimitCounter.count >= 0`
+- `TicketAttachment.size > 0`
+
+این قیدها در SQL هستند چون Prisma نوع CHECK را مدل نمی‌کند.
+
+### ۷.۵. Seed
+
+`prisma/seed.ts` فقط چهار دسته‌بندی را می‌سازد:
+
+- `technical` / مشکل فنی / Technical
+- `billing` / مالی و پرداخت / Billing
+- `account` / حساب کاربری / Account
+- `other` / سایر / Other
+
+Seed با `upsert` اجرا می‌شود و idempotent است. داده نمونه کاربر یا تیکت ساخته نمی‌شود.
+
+---
+
+## ۸. احراز هویت
+
+### ۸.۱. پیکربندی Auth.js
+
+فایل اصلی: `src/lib/auth/options.ts`
+
+- `secret: env.AUTH_SECRET`
+- `session.strategy: "jwt"`
+- `session.maxAge: 7 روز`
+- `session.updateAge: 24 ساعت`
+- `pages.signIn: "/login"`
+- دو Credentials Provider:
+  - `password`
+  - `otp`
+- `debug: false`
+
+مسیر Auth.js:
+
+```
+src/app/api/auth/[...nextauth]/route.ts
+```
+
+که `GET` و `POST` را به handler اختصاص می‌دهد.
+
+### ۸.۲. ورود با رمز عبور
+
+فایل‌ها:
+
+- `src/lib/auth/password.ts` — هش و بررسی scrypt.
+- `src/lib/auth/password-auth.ts` — منطق ورود.
+- `src/lib/repositories/users.ts` — واکشی کاربر.
+- `src/lib/validation/auth.ts` — اعتبارسنجی Zod.
+
+جریان:
+
+1. Auth.js پرووایدر `password` را صدا می‌زند.
+2. `authenticateWithPassword` ورودی را با Zod بررسی می‌کند.
+3. rate limit برای `password:login:<email>` بررسی می‌شود.
+4. کاربر با ایمیل نرمال‌شده (lowercase) از دیتابیس خوانده می‌شود.
+5. اگر کاربر نباشد، یک هش ساختگی برای هم‌سطح کردن زمان بررسی استفاده می‌شود.
+6. رمز با scrypt بررسی می‌شود.
+7. کاربر باید `isActive` و `passwordHash` داشته باشد.
+8. در صورت موفقیت، `{ id, name, email, role }` برگردانده می‌شود.
+
+مشخصات هش:
+
+```
+scrypt$N$r$p$salt$hash
+```
+
+- `N = 16384`
+- `r = 8`
+- `p = 1`
+- طول کلید ۶۴ بایت
+- salt تصادفی ۱۶ بایت
+- مقایسه با `timingSafeEqual`
+
+محدودیت ورود با رمز:
+
+- ۱۰ تلاش در هر ۱۵ دقیقه برای هر ایمیل.
+- پاسخ خطا عمومی است و وجود یا نبود کاربر را افشا نمی‌کند.
+
+### ۸.۳. ورود با OTP
+
+فایل‌ها:
+
+- `src/lib/otp/service.ts` — تولید، هش، بررسی، انقضا و محدودیت‌ها.
+- `src/lib/otp/delivery.ts` — لایه ارسال (فعلاً بسته).
+- `src/lib/repositories/otp.ts` — دسترسی داده OTP.
+- `src/lib/auth/otp-auth.ts` — اتصال OTP به Auth.js.
+- `src/app/api/auth/otp/request/route.ts` — دریافت درخواست ارسال کد.
+
+جریان صدور:
+
+1. ورودی با Zod بررسی می‌شود؛ ایمیل یا شماره موبایل.
+2. کانال از روی وجود `@` تشخیص داده می‌شود: `EMAIL` یا `SMS`.
+3. rate limit درخواست بررسی می‌شود.
+4. cooldown ۶۰ ثانیه‌ای بررسی می‌شود.
+5. کاربر فعال (در صورت وجود) پیدا می‌شود.
+6. کد ۶ رقمی با `randomInt` تولید می‌شود.
+7. کد با HMAC-SHA256 و `OTP_PEPPER` هش می‌شود.
+8. کد قبلی فعال در یک تراکنش مصرف و کد جدید ساخته می‌شود.
+9. کد خام فقط به لایه ارسال برگردانده می‌شود؛ در دیتابیس ذخیره نمی‌شود.
+
+جریان بررسی:
+
+1. ورودی با Zod بررسی می‌شود.
+2. rate limit بررسی می‌شود.
+3. آخرین OTP فعال و منقضی‌نشده خوانده می‌شود.
+4. اگر تلاش‌ها به ۵ برسد، کد قفل و مصرف می‌شود.
+5. هش کد ورودی با هش ذخیره‌شده با `timingSafeEqual` مقایسه می‌شود.
+6. کد اشتباه، شمارنده تلاش را زیاد می‌کند.
+7. کد درست با یک `updateMany` شرطی مصرف می‌شود؛ بنابراین استفاده هم‌زمان و reuse ممکن نیست.
+8. کاربر فعال دوباره از دیتابیس خوانده می‌شود.
+9. در صورت موفقیت، کاربر به Auth.js برگردانده می‌شود.
+
+### ۸.۴. محدودیت‌های OTP
+
+| مورد                   | مقدار                        |
+| ---------------------- | ---------------------------- |
+| TTL                    | ۱۰ دقیقه                     |
+| حداکثر تلاش برای هر کد | ۵                            |
+| cooldown ارسال مجدد    | ۶۰ ثانیه                     |
+| سقف درخواست            | ۵ در ۱۵ دقیقه برای هر شناسه  |
+| سقف بررسی              | ۱۰ در ۱۵ دقیقه برای هر شناسه |
+| طول کد                 | ۶ رقم                        |
+| کانال‌ها               | EMAIL و SMS                  |
+
+Rate limitها در جدول `RateLimitCounter` و به‌صورت پنجره زمانی ثابت ذخیره می‌شوند. کلیدها شامل شناسه و نوع عملیات هستند.
+
+### ۸.۵. وضعیت ارسال OTP
+
+`src/lib/otp/delivery.ts`:
+
+```ts
+export function isOtpDeliveryConfigured(): boolean {
+  return false;
+}
+```
+
+`deliverOtp` نیز عمداً خطا می‌دهد. دلیل: هیچ سرویس SMTP/SMS تأییدشده‌ای در فاز ۴ وجود ندارد و نمایش یا لاگ کردن کد خام مجاز نیست.
+
+نتیجه:
+
+- مسیر `POST /api/auth/otp/request` قبل از صدور کد، پاسخ `503` با `delivery_unavailable` می‌دهد.
+- صفحه ورود پیام «ارسال کد در این محیط پیکربندی نشده است» را نمایش می‌دهد.
+- منطق OTP در سطح سرویس تست شده است، اما جریان واقعی کاربر نهایی قابل استفاده نیست.
+
+### ۸.۶. نشست و کوکی
+
+- نشست JWT رمزنگاری‌شده است.
+- کوکی پیش‌فرض Auth.js: `next-auth.session-token` روی HTTP و `__Secure-next-auth.session-token` روی HTTPS.
+- `HttpOnly` فعال است.
+- `SameSite=Lax` است.
+- در HTTPS پرچم `Secure` فعال می‌شود؛ در `localhost` HTTP غیرفعال است.
+- عمر ۷ روز با به‌روزرسانی ۲۴ ساعته.
+- دستکاری یا رمزگشایی ناموفق JWT باعث بی‌اعتبار شدن نشست می‌شود.
+- Auth.js ممکن است برای JWT نامعتبر خطای `JWT_SESSION_ERROR` در لاگ ثبت کند؛ این خطا محتوای حساس چاپ نمی‌کند.
+
+### ۸.۷. تایپ‌ها
+
+`src/types/next-auth.d.ts` فیلدهای `id` و `role` را به `Session` و `JWT` اضافه می‌کند. این فیلدها در callbackهای `jwt` و `session` پر می‌شوند.
+
+### ۸.۸. محدودیت‌های امنیتی فعلی
+
+- هیچ صفحه یا API محافظت‌شده‌ای وجود ندارد؛ چون هنوز صفحه تیکت یا مدیریت کاربر وجود ندارد.
+- `isActive` در هر درخواست دوباره بررسی نمی‌شود؛ کاربر غیرفعال تا انقضای نشست معتبر می‌ماند.
+- RBAC تعریف نشده است؛ نقش فقط در نشست ذخیره می‌شود.
+- ثبت‌نام، دعوت کاربر و بازیابی رمز وجود ندارد.
+- Route protection یا middleware وجود ندارد.
+- Rate limitها پاک‌سازی خودکار ندارند.
+- OTP ارسال نمی‌شود.
+
+---
+
+## ۹. مسیرها و APIها
+
+### ۹.۱. صفحات
+
+| مسیر          | نوع                            | وضعیت          | توضیح                                                       |
+| ------------- | ------------------------------ | -------------- | ----------------------------------------------------------- |
+| `/`           | Server Component               | پیاده‌سازی شده | صفحه اصلی دوزبانه                                           |
+| `/login`      | Server Component + Client Form | پیاده‌سازی شده | فرم رمز عبور و OTP؛ اگر وارد شده باشید به `/` هدایت می‌شوید |
+| `/_not-found` | داخلی Next.js                  | پیش‌فرض        | صفحه ۴۰۴ سفارشی ندارد                                       |
+
+### ۹.۲. APIها
+
+| مسیر                      | متد      | وضعیت                      | توضیح                                                          |
+| ------------------------- | -------- | -------------------------- | -------------------------------------------------------------- |
+| `/api/health`             | GET      | پیاده‌سازی شده             | فقط liveness؛ پاسخ `{"status":"ok"}`. دیتابیس را بررسی نمی‌کند |
+| `/api/auth/[...nextauth]` | GET/POST | پیاده‌سازی شده             | csrf، session، signin، signout، callbackها                     |
+| `/api/auth/otp/request`   | POST     | پیاده‌سازی شده اما غیرفعال | درخواست OTP؛ فعلاً `503 delivery_unavailable`                   |
+
+### ۹.۳. نکات API درخواست OTP
+
+- فقط `POST` پذیرفته می‌شود.
+- Origin باید با Host هم‌خوان باشد؛ در غیر این صورت `403`.
+- بدنه حداکثر ۱۰۲۴ بایت است؛ بیشتر از آن `413`.
+- بدنه باید JSON معتبر باشد؛ در غیر این صورت `400`.
+- شناسه باید ایمیل یا شماره موبایل معتبر باشد؛ در غیر این صورت `400`.
+- در وضعیت فعلی، پس از اعتبارسنجی، پاسخ `503` می‌آید.
+- در صورت فعال بودن ارسال، موفقیت `202` و محدودیت نرخ `429` خواهد بود.
+
+### ۹.۴. مسیرهای وجود نداشته
+
+این مسیرها هنوز وجود ندارند:
+
+- `/tickets`
+- `/dashboard`
+- `/admin`
+- `/register`
+- `/forgot-password`
+- `/api/tickets`
+
+درخواست به آن‌ها ۴۰۴ می‌دهد.
+
+---
+
+## ۱۰. رابط کاربری، i18n و تم
+
+### ۱۰.۱. Layout
+
+`src/app/layout.tsx`:
+
+- `lang` و `dir` را از locale می‌گیرد.
+- فونت Vazirmatn را با `next/font/google` بارگذاری می‌کند.
+- `AppThemeProvider` را دور کل صفحه می‌گذارد.
+- `SiteHeader` و فوتر را نمایش می‌دهد.
+- لینک «پرش به محتوای اصلی» برای دسترسی‌پذیری دارد.
+- `generateMetadata` عنوان و توضیح را بر اساس locale می‌سازد.
+
+### ۱۰.۲. i18n
+
+فایل‌ها:
+
+- `src/i18n/config.ts` — واژه‌نامه‌ها و `getDirection`.
+- `src/i18n/server.ts` — خواندن locale از کوکی.
+- `src/actions/set-locale.ts` — Server Action تغییر زبان.
+
+نکات:
+
+- زبان‌ها: `fa` (پیش‌فرض) و `en`.
+- کوکی: `ticketfarsi_locale`.
+- عمر کوکی: یک سال.
+- `httpOnly` و `sameSite=lax`.
+- هیچ prefix زبانی در URL وجود ندارد.
+- واژه‌نامه انگلیسی باید ساختار کامل فارسی را داشته باشد؛ `Dictionary` از نوع فارسی استخراج می‌شود.
+- متن رابط نباید در کامپوننت hardcode شود؛ به‌جز نام زبان‌ها («فارسی» و «English») که عمداً ترجمه نمی‌شوند.
+
+### ۱۰.۳. تم
+
+- `next-themes` با `attribute="class"`.
+- `defaultTheme="system"`.
+- `enableSystem` و `disableTransitionOnChange`.
+- کلاس `.dark` روی `<html>`.
+- توکن‌های رنگ در `src/app/globals.css`.
+- کامپوننت‌ها از utilityهای semantic مثل `bg-surface` و `text-muted` استفاده می‌کنند.
+- تغییر تم نیاز به جاوااسکریپت دارد.
+
+### ۱۰.۴. کامپوننت‌ها
+
+- `SiteHeader` — Server Component؛ نشست را می‌خواند و `AuthMenu` را نمایش می‌دهد.
+- `LocaleSwitcher` — فرم Server Action.
+- `ThemeToggle` — Client Component.
+- `AuthMenu` — Client Component؛ ورود/خروج.
+- `LoginForm` — Client Component؛ دو فرم و وضعیت pending/error/notice.
+- `Button` — دکمه مشترک با variantهای `primary`، `subtle`، `ghost`.
+
+### ۱۰.۵. دسترسی‌پذیری
+
+- لینک پرش به محتوا.
+- `aria-label` برای انتخاب زبان و تغییر تم.
+- `aria-pressed` برای دکمه زبان فعال.
+- `role="alert"` برای خطاها.
+- `aria-live="polite"` برای ناحیه پیام‌ها.
+- `dir="ltr"` برای فیلدهای ایمیل، رمز و کد.
+- `autoComplete` مناسب برای ایمیل، رمز و OTP.
+- `inputMode="numeric"` برای کد OTP.
+
+---
+
+## ۱۱. اسکریپت‌ها و کنترل کیفیت
+
+| دستور                                 | کار                 |
+| ------------------------------------- | ------------------- |
+| `npm run dev`                         | اجرای توسعه         |
+| `npm run build`                       | build تولیدی        |
+| `npm run start`                       | اجرای build         |
+| `npm run lint`                        | ESLint              |
+| `npm run typecheck`                   | بررسی TypeScript    |
+| `npm run format`                      | فرمت با Prettier    |
+| `npm run format:check`                | بررسی فرمت          |
+| `npm run test:auth`                   | تست احراز هویت      |
+| `npm run db:generate`                 | تولید Prisma Client |
+| `npm run db:validate`                 | اعتبارسنجی schema   |
+| `npm run db:deploy`                   | اعمال migrationها   |
+| `npm run db:seed`                     | داده اولیه          |
+| `npm run db:studio`                   | Prisma Studio       |
+| `npm run db:migrate -- --name <name>` | migration جدید      |
+
+قبل از commit یا تحویل، این ترتیب توصیه می‌شود:
+
+```bash
+npm run typecheck
+npm run lint
+npm run format:check
+npm run test:auth
+npm run build
+```
+
+`test:auth` به دیتابیس محلی نیاز دارد و باید پس از `db:deploy` اجرا شود.
+
+---
+
+## ۱۲. تست‌ها
+
+### ۱۲.۱. اجرا
+
+```bash
+npm run test:auth
+```
+
+این اسکریپت از `node --test` و `tsx` استفاده می‌کند و `.env.local` را بارگذاری می‌کند.
+
+### ۱۲.۲. پیش‌نیاز
+
+- PostgreSQL محلی در حال اجرا.
+- `.env.local` با `DATABASE_URL`، `AUTH_SECRET` و `OTP_PEPPER`.
+- migrationها اعمال شده باشند.
+
+### ۱۲.۳. پوشش فعلی
+
+فایل `tests/auth/auth.test.ts` این موارد را بررسی می‌کند:
+
+1. هش و بررسی رمز عبور، شامل ورودی نادرست و هش نامعتبر.
+2. ورود موفق با رمز عبور و عدم بازگشت `passwordHash`.
+3. نرمال‌سازی ایمیل و رد رمز اشتباه و کاربر ناموجود.
+4. رد کاربر غیرفعال.
+5. محدودیت نرخ ورود با رمز.
+6. هش شدن OTP، اتصال به کاربر و انقضا.
+7. موفقیت یک‌باره OTP و جلوگیری از reuse.
+8. قفل شدن OTP پس از ۵ تلاش.
+9. رد OTP منقضی.
+10. باطل شدن کد قبلی با صدور کد جدید.
+11. محدودیت درخواست OTP.
+12. محدودیت بررسی OTP.
+13. ورود OTP برای کاربر فعال و رد reuse.
+14. رد کد نامعتبر و منقضی در ورود OTP.
+15. صحت فیلدهای JWT و رد توکن دستکاری‌شده یا secret اشتباه.
+
+### ۱۲.۴. داده‌های تست
+
+تست یک کاربر موقت با ایمیل شامل suffix یکتا می‌سازد و در پایان، کاربر، کدهای OTP و شمارنده‌های rate limit مربوط به همان suffix را حذف می‌کند. با این حال:
+
+- تست روی همان دیتابیس توسعه اجرا می‌شود.
+- دیتابیس تست جداگانه وجود ندارد.
+- اجرای آن روی production توصیه نمی‌شود.
+- اگر تست وسط کار متوقف شود، ممکن است داده موقت باقی بماند.
+
+### ۱۲.۵. چیزهایی که تست خودکار ندارند
+
+- تست HTTP واقعی برای مسیر OTP.
+- تست مرورگر و hydration.
+- تست بصری RTL/LTR و تم.
+- تست دسترسی‌پذیری با صفحه‌خوان.
+- تست ارسال واقعی ایمیل/پیامک.
+- تست بار و هم‌زمانی.
+
+---
+
+## ۱۳. عیب‌یابی فنی
+
+### ۱۳.۱. `Invalid environment variables`
+
+بررسی کنید:
+
+- `DATABASE_URL` خالی نباشد.
+- `AUTH_SECRET` و `OTP_PEPPER` حداقل ۳۲ کاراکتر باشند.
+- فایل `.env.local` در ریشه پروژه باشد.
+- `NEXT_PUBLIC_APP_URL` یک URL معتبر باشد.
+
+برنامه در `src/lib/env.ts` خطای فیلدها را در لاگ نشان می‌دهد و سپس متوقف می‌شود.
+
+### ۱۳.۲. خطای Prisma یا دیتابیس
+
+- `docker compose ps` را بررسی کنید.
+- مطمئن شوید پورت `5432` آزاد است.
+- `DATABASE_URL` را با تنظیمات Docker Compose هماهنگ کنید.
+- `npm run db:deploy` را اجرا کنید.
+- `npm run db:generate` را اجرا کنید.
+- اگر `src/generated` وجود ندارد، این پوشه gitignored است و باید تولید شود.
+
+### ۱۳.۳. خطای build
+
+```bash
+npm run typecheck
+npm run lint
+npm run db:generate
+npm run build
+```
+
+اگر خطای TypeScript مربوط به `next-auth` بود، نصب دقیق `next-auth@4.24.15` را بررسی کنید. این پروژه عمداً از v4 استفاده می‌کند و به v5 ارتقا نداده است.
+
+### ۱۳.۴. ورود با رمز ناموفق
+
+- بررسی کنید کاربر در `User` وجود دارد.
+- `isActive` باید `true` باشد.
+- `passwordHash` باید با `hashPassword` ساخته شده باشد.
+- محدودیت نرخ را بررسی کنید؛ ۱۰ تلاش در ۱۵ دقیقه.
+- اگر `AUTH_SECRET` عوض شده، نشست قبلی معتبر نیست.
+- در صورت نیاز، رکوردهای `RateLimitCounter` مربوط به کلید `password:login:<email>` را در محیط توسعه پاک کنید. این کار را در production بدون بررسی انجام ندهید.
+
+### ۱۳.۵. OTP ارسال نمی‌شود
+
+این مورد یک باگ نیست. `isOtpDeliveryConfigured()` همیشه `false` است و `deliverOtp` عمداً خطا می‌دهد. تنظیم `SMTP_*` کافی نیست؛ کد ارسال باید در فاز بعدی با provider تأییدشده پیاده‌سازی شود.
+
+### ۱۳.۶. خطای JWT در لاگ
+
+اگر کوکی دستکاری‌شده یا متعلق به secret قبلی باشد، Auth.js ممکن است خطای `JWT_SESSION_ERROR` با متن `decryption operation failed` ثبت کند. این خطا طبیعی است. کاربر باید کوکی را پاک کند و دوباره وارد شود. تغییر `AUTH_SECRET` نیز همین اثر را دارد.
+
+### ۱۳.۷. مشکل کوکی در production
+
+- برنامه را پشت HTTPS اجرا کنید.
+- `NEXTAUTH_URL` و `NEXT_PUBLIC_APP_URL` را با دامنه عمومی هماهنگ کنید.
+- پروکسی معکوس باید `Host` و `X-Forwarded-*` را درست منتقل کند.
+- اگر از چند دامنه استفاده می‌کنید، تنظیمات کوکی و callback را بازبینی کنید.
+- `Secure` در HTTP محلی غیرفعال است؛ این رفتار برای توسعه است.
+
+### ۱۳.۸. پورت اشغال است
+
+```bash
+npm run dev -- --port 3001
+npm run start -- --port 3001
+```
+
+### ۱۳.۹. Windows
+
+- از `npm.cmd` استفاده کنید.
+- اگر `npx prisma` مسدود شد، از `npx.cmd prisma` استفاده کنید.
+- مسیرها را با کوتیشن مناسب وارد کنید.
+
+---
+
+## ۱۴. محدودیت‌ها و فازهای بعدی
+
+### ۱۴.۱. پیاده‌سازی‌شده
+
+- پایه Next.js و TypeScript.
+- UI دوزبانه، RTL/LTR، تم و فونت.
+- PostgreSQL، Prisma 7، migration و seed.
+- ورود با رمز عبور.
+- نشست JWT امن.
+- سرویس OTP با هش، انقضا، تلاش و rate limit.
+- تست‌های احراز هویت.
+
+### ۱۴.۲. نیمه‌پیاده‌سازی‌شده
+
+- OTP: منطق کامل، ارسال واقعی ندارد.
+- نقش کاربر: در data model و session وجود دارد، اما RBAC ندارد.
+- جداول تیکت: ساختار وجود دارد، منطق و UI ندارد.
+
+### ۱۴.۳. پیاده‌سازی‌نشده
+
+- ثبت‌نام.
+- مدیریت کاربران.
+- دعوت کاربر.
+- فعال/غیرفعال‌سازی از UI.
+- RBAC.
+- بازیابی رمز.
+- تغییر رمز.
+- احراز هویت دومرحله‌ای.
+- ساخت تیکت.
+- فهرست و جزئیات تیکت.
+- پاسخ و یادداشت داخلی.
+- پیوست فایل.
+- جست‌وجو و فیلتر.
+- داشبورد.
+- اعلان.
+- Audit Log UI.
+- تنظیمات ادمین.
+- ارسال ایمیل/SMS.
+- Docker production.
+- بازبینی امنیتی نهایی.
+
+### ۱۴.۴. فازهای بعدی
+
+- فاز ۵: RBAC و مدیریت کاربران.
+- فاز ۶: هسته تیکتینگ.
+- فاز ۷: مکالمه و پیوست.
+- فاز ۸: داشبوردها.
+- فاز ۹: اعلان‌ها و Audit Log.
+- فاز ۱۰: تنظیمات ادمین.
+- فاز ۱۱: تست و بازبینی امنیتی.
+- فاز ۱۲: داکر.
+- فاز ۱۳: مستندات نهایی.
+
+این‌ها برنامه آینده هستند و نباید به‌عنوان قابلیت موجود مستند شوند.
+
+---
+
+## ۱۵. منابع داخلی
+
+- [`README.md`](../README.md) — معرفی و دستورهای سریع.
+- [`docs/architecture.md`](./architecture.md) — تصمیم‌های معماری.
+- [`docs/database.md`](./database.md) — جزئیات دیتابیس.
+- [`docs/USER_GUIDE.fa.md`](./USER_GUIDE.fa.md) — راهنمای کاربر.
+- `src/lib/auth/options.ts` — پیکربندی Auth.js.
+- `src/lib/otp/service.ts` — قوانین OTP.
+- `src/lib/env.ts` — اعتبارسنجی محیط.
+- `prisma/schema.prisma` — مدل داده.
+- `tests/auth/auth.test.ts` — تست‌های احراز هویت.
+
+---
+
+## پیوست: جدول سریع وضعیت
+
+| حوزه           | وضعیت                            | قابل استفاده برای کاربر؟          |
+| -------------- | -------------------------------- | --------------------------------- |
+| صفحه اصلی      | پیاده‌سازی شده                   | بله                               |
+| تغییر زبان     | پیاده‌سازی شده                   | بله                               |
+| تم روشن/تاریک  | پیاده‌سازی شده                   | بله                               |
+| ورود با رمز    | پیاده‌سازی شده                   | بله، فقط با حساب از پیش ساخته‌شده |
+| خروج           | پیاده‌سازی شده                   | بله                               |
+| ورود با OTP    | منطق پیاده‌سازی شده، ارسال ندارد | نه                                |
+| ثبت‌نام        | پیاده‌سازی نشده                  | نه                                |
+| مدیریت کاربران | پیاده‌سازی نشده                  | نه                                |
+| RBAC           | پیاده‌سازی نشده                  | نه                                |
+| تیکت           | فقط ساختار دیتابیس               | نه                                |
+| بازیابی رمز    | فقط ساختار دیتابیس               | نه                                |
