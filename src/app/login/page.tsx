@@ -1,14 +1,13 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/auth/login-form";
-import { authOptions } from "@/lib/auth/options";
+import { getViewer } from "@/lib/auth/session";
 import { dictionaries } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 
 export default async function LoginPage() {
-  const session = await getServerSession(authOptions);
-  if (session) {
+  const viewer = await getViewer();
+  if (viewer) {
     redirect("/");
   }
 

@@ -6,6 +6,7 @@ const variants = {
   primary: "bg-primary text-primary-foreground hover:opacity-90",
   subtle: "text-muted hover:bg-surface hover:text-foreground",
   ghost: "border border-border bg-surface text-foreground hover:bg-surface-muted",
+  danger: "bg-danger text-primary-foreground hover:opacity-90",
 } as const;
 
 const sizes = {

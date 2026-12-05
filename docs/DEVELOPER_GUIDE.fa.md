@@ -1,8 +1,8 @@
 # راهنمای توسعه‌دهنده TICKETFARSI
 
-نسخه مستند: پایان فاز ۴ + داکر‌سازی مستقل
+نسخه مستند: پایان فاز ۵ + داکر‌سازی مستقل
 مخاطب: توسعه‌دهندگان، اپراتورها و نگهدارندگان پروژه
-وضعیت: پایه پروژه، دیتابیس، رابط دوزبانه، احراز هویت و اجرای کامل با Docker Compose پیاده‌سازی شده‌اند. قابلیت‌های تیکت، RBAC و مدیریت کاربران هنوز پیاده‌سازی نشده‌اند. فاز ۵ شروع نشده است.
+وضعیت: پایه پروژه، دیتابیس، رابط دوزبانه، احراز هویت، RBAC، مدیریت کاربران و اجرای کامل با Docker Compose پیاده‌سازی شده‌اند. قابلیت‌های تیکت هنوز پیاده‌سازی نشده‌اند. فاز ۶ شروع نشده است.
 
 این سند راهنمای فنی پروژه است. برای راهنمای کاربران و مراحل استفاده روزمره، [`USER_GUIDE.fa.md`](./USER_GUIDE.fa.md) را ببینید.
 
@@ -30,26 +30,30 @@
 
 TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router است. بک‌اند جداگانه‌ای وجود ندارد؛ Route Handlerها و Server Componentها در همان پروژه Next.js اجرا می‌شوند.
 
-در پایان فاز ۴ این بخش‌ها وجود دارند:
+در پایان فاز ۵ این بخش‌ها وجود دارند:
 
 - رابط فارسی/انگلیسی با RTL/LTR و تم روشن/تاریک.
-- صفحه اصلی، سربرگ، فوتر و صفحه ورود.
+- صفحه اصلی، سربرگ، فوتر، صفحه ورود و صفحه ۴۰۳.
 - PostgreSQL 17 در Docker و Prisma 7 با driver adapter.
 - احراز هویت با Auth.js v4 و دو پرووایدر `password` و `otp`.
 - نشست JWT رمزنگاری‌شده در کوکی HttpOnly.
 - سرویس OTP مستقل با هش، انقضا، تلاش محدود، مصرف یک‌باره و rate limit.
-- تست‌های خودکار احراز هویت.
+- کاتالوگ مجوز، نقش‌ها، `can()`، `getViewer()` و guardهای سرور.
+- فهرست، جست‌وجو، فیلتر، جزئیات، ویرایش هویت، تغییر نقش و فعال/غیر‌فعال‌سازی کاربر برای مدیران.
+- محافظت از آخرین مدیر فعال و Audit Log تغییر نقش/وضعیت.
+- اسکریپت یک‌باره‌ی `admin:create` برای ساخت اولین مدیر.
+- تست‌های خودکار احراز هویت و RBAC.
 - Dockerfile چندمرحله‌ای با اجرای non-root و image تولیدی standalone.
 - Docker Compose با سرویس‌های `db`، `migrate` و `app`، healthcheck و volume ماندگار.
 
-در پایان فاز ۴ این بخش‌ها **وجود ندارند**:
+در پایان فاز ۵ این بخش‌ها **وجود ندارند**:
 
-- ثبت‌نام و مدیریت کاربران.
-- RBAC و بررسی مجوز.
-- بازیابی رمز عبور.
+- ثبت‌نام و ساخت کاربر توسط مدیر.
+- بازیابی یا تغییر رمز عبور.
 - ساخت و مدیریت تیکت.
 - ارسال واقعی OTP با ایمیل یا پیامک.
-- داشبورد، اعلان و Audit Log قابل استفاده.
+- داشبورد، اعلان و UI مدیریت Audit Log.
+- نقش سفارشی یا جدول Permission دیتابیسی.
 
 جداول دیتابیس مربوط به تیکت و اعلان از فاز ۲ وجود دارند، اما کد کسب‌وکار آن‌ها هنوز نوشته نشده است. وجود جدول به معنای وجود قابلیت نیست.
 
@@ -98,13 +102,13 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 
 ### ۳.۲. قواعد لایه‌ها
 
-- **Server Component پیش‌فرض است.** Client Component فقط برای تعامل مرورگری استفاده می‌شود؛ مثل فرم ورود، تغییر تم و دکمه خروج.
-- **Server Action** برای تغییر زبان استفاده می‌شود.
+- **Server Component پیش‌فرض است.** Client Component برای تعامل مرورگری استفاده می‌شود؛ مثل فرم ورود، فرم‌های مدیریت کاربر، تغییر تم، دکمه خروج و `AdminRouteError`.
+- **Server Action** برای تغییر زبان و mutationهای مدیریت کاربر استفاده می‌شود.
 - **Route Handler** برای Health، Auth.js و درخواست OTP استفاده می‌شود.
 - **اعتبارسنجی نهایی همیشه سمت سرور است.** Zod برای ایمیل، شماره موبایل، رمز و کد استفاده می‌شود.
 - **دسترسی داده در Repositoryها** انجام می‌شود؛ سرویس‌ها مستقیماً از Prisma استفاده نمی‌کنند، مگر در نقاطی که منطق تراکنش ایجاب کند.
 - **خطاهای عمومی** به کاربر نشان داده می‌شوند و جزئیات داخلی در پاسخ API یا رابط قرار نمی‌گیرد.
-- **بک‌اند جداگانه وجود ندارد.** همه چیز در یک پروژه Next.js است.
+- **بک‌اند جداگانه وجود ندارد.** همه‌چیز در یک پروژه Next.js است.
 
 ### ۳.۳. تصمیم‌های معماری ثابت
 
@@ -134,30 +138,41 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 │  │  ├─ layout.tsx            layout سراسری، locale، تم
 │  │  ├─ page.tsx              صفحه اصلی
 │  │  ├─ login/page.tsx        صفحه ورود
+│  │  ├─ forbidden/page.tsx    صفحه ۴۰۳
+│  │  ├─ admin/users/page.tsx  فهرست و جست‌وجوی کاربران
+│  │  ├─ admin/users/loading.tsx / error.tsx  وضعیت بارگذاری و خطای مسیر
+│  │  ├─ admin/users/[id]/page.tsx  جزئیات و ویرایش کاربر
+│  │  ├─ admin/users/[id]/loading.tsx / error.tsx
 │  │  ├─ globals.css           توکن‌های رنگ و Tailwind
 │  │  └─ api/
 │  │     ├─ health/route.ts
 │  │     └─ auth/
 │  │        ├─ [...nextauth]/route.ts
 │  │        └─ otp/request/route.ts
-│  ├─ actions/set-locale.ts
+│  ├─ actions/
+│  │  ├─ set-locale.ts
+│  │  └─ admin-users.ts        Server Actionهای مدیریت کاربر
 │  ├─ components/
+│  │  ├─ admin/                فرم‌های کاربر، خطای مسیر و وضعیت بارگذاری
 │  │  ├─ auth/                 فرم ورود و منوی حساب
 │  │  ├─ layout/               سربرگ، زبان، تم
 │  │  └─ ui/button.tsx
-│  ├─ i18n/                    واژه‌نامه و خواندن locale
+│  ├─ i18n/                    واژه‌نامه، خواندن locale و hook سمت کلاینت
 │  ├─ lib/
-│  │  ├─ auth/                 پیکربندی Auth.js و منطق ورود
+│  │  ├─ auth/                 Auth.js، permissions، guard، viewer
 │  │  ├─ otp/                  سرویس OTP و لایه ارسال
 │  │  ├─ repositories/         دسترسی داده
+│  │  ├─ services/             قوانین مدیریت کاربر و تراکنش
 │  │  ├─ security/             rate limit
 │  │  ├─ validation/           اسکیماهای Zod
 │  │  ├─ db.ts                 Prisma Client
 │  │  ├─ env.ts                اعتبارسنجی محیط
 │  │  └─ utils.ts
-│  ├─ generated/prisma/        کد تولیدشده Prisma (gitignored)
+│  ├─ generated/prisma/        کد تولید‌شده Prisma (gitignored)
 │  └─ types/next-auth.d.ts     تایپ‌های Session و JWT
+├─ scripts/create-admin.ts     ساخت یک‌باره‌ی اولین مدیر
 ├─ tests/auth/auth.test.ts
+├─ tests/rbac/rbac.test.ts
 ├─ docker-compose.yml
 ├─ Dockerfile
 ├─ .dockerignore
@@ -167,7 +182,7 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 └─ .env.example
 ```
 
-پوشه‌ها فقط زمانی ساخته می‌شوند که کد واقعی داشته باشند. `src/lib/services` فعلاً وجود ندارد؛ منطق auth در `src/lib/auth` و `src/lib/otp` است.
+پوشه‌ها فقط زمانی ساخته می‌شوند که کد واقعی داشته باشند. منطق auth در `src/lib/auth`، منطق OTP در `src/lib/otp` و قوانین مدیریت کاربر در `src/lib/services` است.
 
 ---
 
@@ -225,6 +240,18 @@ docker compose down
 docker compose up -d --build
 docker compose run --rm migrate
 ```
+
+ساخت اولین مدیر پس از بالا آمدن سرویس‌ها:
+
+```powershell
+$env:ADMIN_NAME="مدیر سامانه"
+$env:ADMIN_EMAIL="admin@example.com"
+$env:ADMIN_PASSWORD="یک-رمز-قوی-حداقل-۱۲-کاراکتر"
+docker compose run --rm -e ADMIN_NAME -e ADMIN_EMAIL -e ADMIN_PASSWORD migrate npm run admin:create
+Remove-Item Env:ADMIN_NAME, Env:ADMIN_EMAIL, Env:ADMIN_PASSWORD
+```
+
+target `migrator` فقط فایل‌های لازم برای Prisma و اسکریپت `admin:create` را دارد: `prisma/`، `scripts/` و سه ماژول `src/lib/auth` (`password.ts`، `authorization.ts`، `permissions.ts`). اگر ماژول جدیدی به این زنجیره اضافه شد، باید در Dockerfile هم کپی شود.
 
 `docker compose stop` و `docker compose down` داده‌ها را حذف نمی‌کنند. فقط `docker compose down -v` volume را حذف می‌کند و نباید بدون پشتیبان اجرا شود.
 
@@ -303,21 +330,26 @@ npm run start -- --port 3001
 
 اعتبارسنجی متغیرهای سمت برنامه در `src/lib/env.ts` با Zod انجام می‌شود. برنامه با مقدار نامعتبر بالا نمی‌آید و خطای فیلدها را در لاگ نمایش می‌دهد.
 
-| متغیر                 | ضروری | پیش‌فرض                 | کاربرد                                                             |
-| --------------------- | ----- | ----------------------- | ------------------------------------------------------------------ |
-| `NODE_ENV`            | خیر   | `development`           | حالت اجرا؛ Next.js در build/start مقدار production را تنظیم می‌کند |
-| `NEXT_PUBLIC_APP_URL` | خیر   | `http://localhost:3000` | آدرس پایه برای metadata و لینک‌ها؛ باید URL معتبر باشد             |
-| `DATABASE_URL`        | بله   | —                       | رشته اتصال Prisma؛ در Docker به‌صورت خودکار از `db` ساخته می‌شود   |
-| `AUTH_SECRET`         | بله   | —                       | امضا و رمزنگاری JWT نشست Auth.js؛ حداقل ۳۲ کاراکتر                 |
-| `OTP_PEPPER`          | بله   | —                       | کلید HMAC برای هش کردن کدهای OTP؛ حداقل ۳۲ کاراکتر                 |
-| `NEXTAUTH_URL`        | خیر*  | —                       | آدرس پایه Auth.js برای callbackها؛ در production توصیه می‌شود      |
-| `APP_PORT`            | خیر   | `3000`                  | پورت میزبان برای سرویس `app` در Docker Compose                     |
-| `POSTGRES_DB`         | خیر   | `ticketfarsi`           | نام دیتابیس در Docker Compose                                      |
-| `POSTGRES_USER`       | خیر   | `ticketfarsi`           | کاربر دیتابیس در Docker Compose                                    |
-| `POSTGRES_PASSWORD`   | بله   | `ticketfarsi`           | رمز دیتابیس؛ در production تغییر دهید و با volume هماهنگ نگه دارید |
-| `SMTP_*`              | خیر   | —                       | فعلاً استفاده نمی‌شود؛ فقط placeholder در `.env.example`            |
+| متغیر                 | ضروری              | پیش‌فرض                 | کاربرد                                                             |
+| --------------------- | ------------------ | ----------------------- | ------------------------------------------------------------------ |
+| `NODE_ENV`            | خیر                | `development`           | حالت اجرا؛ Next.js در build/start مقدار production را تنظیم می‌کند |
+| `NEXT_PUBLIC_APP_URL` | خیر                | `http://localhost:3000` | آدرس پایه برای metadata و لینک‌ها؛ باید URL معتبر باشد             |
+| `DATABASE_URL`        | بله                | —                       | رشته اتصال Prisma؛ در Docker به‌صورت خودکار از `db` ساخته می‌شود   |
+| `AUTH_SECRET`         | بله                | —                       | امضا و رمزنگاری JWT نشست Auth.js؛ حداقل ۳۲ کاراکتر                 |
+| `OTP_PEPPER`          | بله                | —                       | کلید HMAC برای هش کردن کدهای OTP؛ حداقل ۳۲ کاراکتر                 |
+| `NEXTAUTH_URL`        | خیر*               | —                       | آدرس پایه Auth.js برای callbackها؛ در production توصیه می‌شود      |
+| `APP_PORT`            | خیر                | `3000`                  | پورت میزبان برای سرویس `app` در Docker Compose                     |
+| `POSTGRES_DB`         | خیر                | `ticketfarsi`           | نام دیتابیس در Docker Compose                                      |
+| `POSTGRES_USER`       | خیر                | `ticketfarsi`           | کاربر دیتابیس در Docker Compose                                    |
+| `POSTGRES_PASSWORD`   | بله                | `ticketfarsi`           | رمز دیتابیس؛ در production تغییر دهید و با volume هماهنگ نگه دارید |
+| `SMTP_*`              | خیر                | —                       | فعلاً استفاده نمی‌شود؛ فقط placeholder در `.env.example`            |
+| `ADMIN_NAME`          | فقط `admin:create` | —                       | نام اولین مدیر؛ بخشی از پیکربندی دائمی نیست                        |
+| `ADMIN_EMAIL`         | فقط `admin:create` | —                       | ایمیل اولین مدیر؛ باید یکتا باشد                                   |
+| `ADMIN_PASSWORD`      | فقط `admin:create` | —                       | رمز اولین مدیر؛ ۱۲ تا ۱۲۸ کاراکتر و در لاگ چاپ نمی‌شود             |
 
 \* `NEXTAUTH_URL` در `src/lib/env.ts` اعتبارسنجی نمی‌شود، اما Auth.js آن را می‌خواند. در محیط تولید باید با آدرس عمومی و `NEXT_PUBLIC_APP_URL` هماهنگ باشد.
+
+`ADMIN_NAME`، `ADMIN_EMAIL` و `ADMIN_PASSWORD` را در `.env` ذخیره نکنید. آن‌ها فقط برای اجرای یک‌باره‌ی اسکریپت bootstrap هستند.
 
 ### ۶.۱. نکات امنیتی
 
@@ -341,7 +373,7 @@ npm run start -- --port 3001
 # SMTP_FROM=
 ```
 
-**این متغیرها در کد فاز ۴ خوانده نمی‌شوند.** تنظیم آن‌ها باعث فعال شدن OTP نمی‌شود. لایه ارسال در `src/lib/otp/delivery.ts` عمداً بسته است و `isOtpDeliveryConfigured()` مقدار `false` برمی‌گرداند.
+**این متغیرها در کد فاز ۵ خوانده نمی‌شوند.** تنظیم آن‌ها باعث فعال شدن OTP نمی‌شود. لایه ارسال در `src/lib/otp/delivery.ts` عمداً بسته است و `isOtpDeliveryConfigured()` مقدار `false` برمی‌گرداند.
 
 ---
 
@@ -392,26 +424,26 @@ npm run db:migrate -- --name <name>
 
 Schema فعلی ۱۴ مدل و ۷ enum دارد:
 
-| مدل                         | نقش فعلی                                                                     |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| `User`                      | کاربر، ایمیل یکتا، موبایل اختیاری، `passwordHash` اختیاری، نقش، فعال/غیرفعال |
-| `PasswordResetToken`        | ساختار توکن بازیابی رمز؛ منطق و UI ندارد                                     |
-| `OtpCode`                   | کد هش‌شده، کانال EMAIL/SMS، انقضا، تلاش، زمان مصرف                           |
-| `RateLimitCounter`          | شمارنده پنجره زمانی برای ورود و OTP                                          |
-| `TicketCategory`            | دسته‌بندی تیکت                                                               |
-| `TicketCategoryTranslation` | نام دسته‌بندی به تفکیک زبان                                                  |
-| `Ticket`                    | ساختار تیکت؛ منطق ندارد                                                      |
-| `TicketMessage`             | پیام عمومی یا یادداشت داخلی؛ منطق ندارد                                      |
-| `TicketAttachment`          | پیوست متصل به پیام؛ آپلود ندارد                                              |
-| `TicketHistory`             | تاریخچه تغییرات؛ منطق ندارد                                                  |
-| `Notification`              | اعلان درون‌برنامه‌ای؛ منطق ندارد                                             |
-| `AuditLog`                  | رویدادهای حسابرسی؛ منطق ندارد                                                |
-| `SystemSetting`             | تنظیمات کلید/مقدار JSON                                                      |
-| `AuthProviderSetting`       | تنظیمات provider پیامک؛ منطق ندارد                                           |
+| مدل                         | نقش فعلی                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| `User`                      | کاربر، ایمیل یکتا، موبایل اختیاری، `passwordHash` اختیاری، نقش، فعال/غیر‌فعال |
+| `PasswordResetToken`        | ساختار توکن بازیابی رمز؛ منطق و UI ندارد                                      |
+| `OtpCode`                   | کد هش‌شده، کانال EMAIL/SMS، انقضا، تلاش، زمان مصرف                            |
+| `RateLimitCounter`          | شمارنده پنجره زمانی برای ورود و OTP                                           |
+| `TicketCategory`            | دسته‌بندی تیکت                                                                |
+| `TicketCategoryTranslation` | نام دسته‌بندی به تفکیک زبان                                                   |
+| `Ticket`                    | ساختار تیکت؛ منطق ندارد                                                       |
+| `TicketMessage`             | پیام عمومی یا یادداشت داخلی؛ منطق ندارد                                       |
+| `TicketAttachment`          | پیوست متصل به پیام؛ آپلود ندارد                                               |
+| `TicketHistory`             | تاریخچه تغییرات؛ منطق ندارد                                                   |
+| `Notification`              | اعلان درون‌برنامه‌ای؛ منطق ندارد                                              |
+| `AuditLog`                  | تغییر نقش و وضعیت کاربر با actor، action و metadata قبل/بعد                   |
+| `SystemSetting`             | تنظیمات کلید/مقدار JSON                                                       |
+| `AuthProviderSetting`       | تنظیمات provider پیامک؛ منطق ندارد                                            |
 
 Enumها: `Role`، `TicketStatus`، `TicketPriority`، `MessageType`، `OtpChannel`، `OtpPurpose`، `NotificationType`.
 
-نقش‌ها: `USER`، `SUPPORT_AGENT`، `ADMIN`. نقش در JWT و Session ذخیره می‌شود، اما هنوز هیچ guard یا permission check وجود ندارد.
+نقش‌ها: `USER`، `SUPPORT_AGENT`، `ADMIN`. نقش در JWT و Session هم وجود دارد، اما مبنای مجوز نیست؛ `getViewer()` نقش و وضعیت را در هر درخواست از PostgreSQL می‌خواند.
 
 ### ۷.۴. Migrationها
 
@@ -561,7 +593,7 @@ export function isOtpDeliveryConfigured(): boolean {
 }
 ```
 
-`deliverOtp` نیز عمداً خطا می‌دهد. دلیل: هیچ سرویس SMTP/SMS تأییدشده‌ای در فاز ۴ وجود ندارد و نمایش یا لاگ کردن کد خام مجاز نیست.
+`deliverOtp` نیز عمداً خطا می‌دهد. دلیل: هیچ سرویس SMTP/SMS تأیید‌شده‌ای در فاز ۵ وجود ندارد و نمایش یا لاگ کردن کد خام مجاز نیست.
 
 نتیجه:
 
@@ -575,7 +607,7 @@ export function isOtpDeliveryConfigured(): boolean {
 - کوکی پیش‌فرض Auth.js: `next-auth.session-token` روی HTTP و `__Secure-next-auth.session-token` روی HTTPS.
 - `HttpOnly` فعال است.
 - `SameSite=Lax` است.
-- در HTTPS پرچم `Secure` فعال می‌شود؛ در `localhost` HTTP غیرفعال است.
+- در HTTPS پرچم `Secure` فعال می‌شود؛ در `localhost` HTTP غیر‌فعال است.
 - عمر ۷ روز با به‌روزرسانی ۲۴ ساعته.
 - دستکاری یا رمزگشایی ناموفق JWT باعث بی‌اعتبار شدن نشست می‌شود.
 - Auth.js ممکن است برای JWT نامعتبر خطای `JWT_SESSION_ERROR` در لاگ ثبت کند؛ این خطا محتوای حساس چاپ نمی‌کند.
@@ -586,13 +618,58 @@ export function isOtpDeliveryConfigured(): boolean {
 
 ### ۸.۸. محدودیت‌های امنیتی فعلی
 
-- هیچ صفحه یا API محافظت‌شده‌ای وجود ندارد؛ چون هنوز صفحه تیکت یا مدیریت کاربر وجود ندارد.
-- `isActive` در هر درخواست دوباره بررسی نمی‌شود؛ کاربر غیرفعال تا انقضای نشست معتبر می‌ماند.
-- RBAC تعریف نشده است؛ نقش فقط در نشست ذخیره می‌شود.
-- ثبت‌نام، دعوت کاربر و بازیابی رمز وجود ندارد.
-- Route protection یا middleware وجود ندارد.
+- صفحات `/admin/users` و `/admin/users/[id]` با guard سرور محافظت می‌شوند؛ `/forbidden` برای کاربر وارد‌شده ولی بدون مجوز است.
+- `isActive` و نقش در هر درخواست از PostgreSQL خوانده می‌شوند؛ نشست JWT قدیمی دسترسی اضافه نمی‌دهد.
+- RBAC در کد تعریف شده است؛ نقش داخل JWT فقط نمایشی/سازگاری است.
+- ثبت‌نام، دعوت کاربر، ساخت کاربر توسط مدیر و بازیابی رمز وجود ندارد.
+- middleware یا proxy به‌عنوان مرز امنیتی استفاده نمی‌شود؛ بررسی در صفحه، Server Action و سرویس انجام می‌شود.
 - Rate limitها پاک‌سازی خودکار ندارند.
 - OTP ارسال نمی‌شود.
+- UI مدیریت Audit Log وجود ندارد؛ رکوردها فقط در دیتابیس نوشته می‌شوند.
+
+### ۸.۹. RBAC و مدیریت کاربران (فاز ۵)
+
+فایل‌ها:
+
+- `src/lib/auth/permissions.ts` — کاتالوگ `PERMISSIONS`، نگاشت `ROLE_PERMISSIONS` و `can(role, permission)`.
+- `src/lib/auth/viewer.ts` — `Viewer` و `loadViewerById` با select امن `id, name, email, role, isActive`.
+- `src/lib/auth/session.ts` — `getViewer()` که شناسه را از نشست می‌گیرد و کاربر را از دیتابیس دوباره می‌خواند.
+- `src/lib/auth/authorization.ts` — `assertCan` و خطاهای `AuthenticationRequiredError`/`PermissionDeniedError`.
+- `src/lib/auth/guard.ts` — guardهای صفحه و Server Action.
+- `src/lib/services/user-management.ts` — قوانین، تراکنش، محافظت آخرین مدیر و Audit Log.
+- `src/lib/repositories/admin-users.ts` — کوئری‌های امن بدون `passwordHash`.
+- `src/lib/repositories/audit-log.ts` — نوشتن Audit Log در تراکنش.
+- `src/lib/validation/admin-users.ts` — اسکیماهای Zod با `.strict()` و پارس امن query.
+- `src/actions/admin-users.ts` — Server Actionهای ویرایش هویت، نقش و وضعیت.
+- `scripts/create-admin.ts` — Bootstrap اولین مدیر.
+
+نقش‌ها و مجوزها:
+
+| نقش             | مجوزها                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| `USER`          | هیچ مجوز مدیریتی؛ فقط حساب خودش                                                                |
+| `SUPPORT_AGENT` | هیچ دسترسی به فهرست یا مدیریت کاربران؛ مجوز تیکت در فاز ۶                                      |
+| `ADMIN`         | `users.read`, `users.updateIdentity`, `users.changeRole`, `users.activate`, `users.deactivate` |
+
+هیچ wildcard یا مجوز `*` وجود ندارد. افزودن مجوز جدید یعنی تغییر کد، نگاشت نقش و تست.
+
+جریان مجوز:
+
+1. `getViewer()` شناسه کاربر را از `getServerSession` می‌گیرد.
+2. `loadViewerById` کاربر را از PostgreSQL با فیلدهای امن می‌خواند.
+3. کاربر ناموجود یا `isActive: false` به `null` تبدیل می‌شود.
+4. صفحه با `requirePermissionForPage` به `/login` یا `/forbidden` هدایت می‌شود.
+5. Server Action با `requirePermissionForAction` خطای typed برمی‌گرداند.
+6. سرویس قبل از mutation، actor را داخل تراکنش دوباره بررسی می‌کند؛ بنابراین viewer قدیمی یا جعلی کافی نیست.
+
+مدیریت کاربر:
+
+- فهرست با جست‌وجوی نام/ایمیل/موبایل، فیلتر نقش و وضعیت و صفحه‌بندی.
+- جزئیات شامل ویرایش نام/ایمیل/موبایل، تغییر نقش و فعال/غیر‌فعال‌سازی.
+- مدیر نمی‌تواند نقش یا وضعیت حساب خودش را تغییر دهد.
+- آخرین مدیر فعال قابل تنزل یا غیر‌فعال‌سازی نیست؛ تراکنش `Serializable` و retry خطای `TransactionWriteConflict` از حذف هم‌زمان همه مدیران جلوگیری می‌کند.
+- Audit Log برای تغییر نقش و وضعیت در تراکنش همان تغییر نوشته می‌شود و actor، action، entity و metadata قبل/بعد دارد؛ رمز و هش در آن نیست.
+- Bootstrap با `admin:create` انجام می‌شود؛ Docker، migration و seed هیچ مدیر پیش‌فرضی نمی‌سازند.
 
 ---
 
@@ -600,19 +677,22 @@ export function isOtpDeliveryConfigured(): boolean {
 
 ### ۹.۱. صفحات
 
-| مسیر          | نوع                            | وضعیت          | توضیح                                                       |
-| ------------- | ------------------------------ | -------------- | ----------------------------------------------------------- |
-| `/`           | Server Component               | پیاده‌سازی شده | صفحه اصلی دوزبانه                                           |
-| `/login`      | Server Component + Client Form | پیاده‌سازی شده | فرم رمز عبور و OTP؛ اگر وارد شده باشید به `/` هدایت می‌شوید |
-| `/_not-found` | داخلی Next.js                  | پیش‌فرض        | صفحه ۴۰۴ سفارشی ندارد                                       |
+| مسیر                | نوع                            | وضعیت          | توضیح                                                                |
+| ------------------- | ------------------------------ | -------------- | -------------------------------------------------------------------- |
+| `/`                 | Server Component               | پیاده‌سازی شده | صفحه اصلی دوزبانه                                                    |
+| `/login`            | Server Component + Client Form | پیاده‌سازی شده | فرم رمز عبور و OTP؛ اگر viewer فعال باشد به `/` هدایت می‌شود         |
+| `/forbidden`        | Server Component               | پیاده‌سازی شده | صفحه ۴۰۳ برای کاربر وارد‌شده بدون مجوز                               |
+| `/admin/users`      | Server Component               | پیاده‌سازی شده | فهرست، جست‌وجو، فیلتر و صفحه‌بندی کاربران؛ فقط `users.read`          |
+| `/admin/users/[id]` | Server Component + Client Form | پیاده‌سازی شده | جزئیات، ویرایش هویت، تغییر نقش و وضعیت؛ فقط `users.read` برای مشاهده |
+| `/_not-found`       | داخلی Next.js                  | پیش‌فرض        | صفحه ۴۰۴ سفارشی ندارد                                                |
 
 ### ۹.۲. APIها
 
-| مسیر                      | متد      | وضعیت                      | توضیح                                                          |
-| ------------------------- | -------- | -------------------------- | -------------------------------------------------------------- |
-| `/api/health`             | GET      | پیاده‌سازی شده             | فقط liveness؛ پاسخ `{"status":"ok"}`. دیتابیس را بررسی نمی‌کند |
-| `/api/auth/[...nextauth]` | GET/POST | پیاده‌سازی شده             | csrf، session، signin، signout، callbackها                     |
-| `/api/auth/otp/request`   | POST     | پیاده‌سازی شده اما غیرفعال | درخواست OTP؛ فعلاً `503 delivery_unavailable`                   |
+| مسیر                      | متد      | وضعیت                       | توضیح                                                          |
+| ------------------------- | -------- | --------------------------- | -------------------------------------------------------------- |
+| `/api/health`             | GET      | پیاده‌سازی شده              | فقط liveness؛ پاسخ `{"status":"ok"}`. دیتابیس را بررسی نمی‌کند |
+| `/api/auth/[...nextauth]` | GET/POST | پیاده‌سازی شده              | csrf، session، signin، signout، callbackها                     |
+| `/api/auth/otp/request`   | POST     | پیاده‌سازی شده اما غیر‌فعال | درخواست OTP؛ فعلاً `503 delivery_unavailable`                   |
 
 ### ۹.۳. نکات API درخواست OTP
 
@@ -630,7 +710,7 @@ export function isOtpDeliveryConfigured(): boolean {
 
 - `/tickets`
 - `/dashboard`
-- `/admin`
+- `/admin/settings`
 - `/register`
 - `/forgot-password`
 - `/api/tickets`
@@ -687,7 +767,10 @@ export function isOtpDeliveryConfigured(): boolean {
 - `ThemeToggle` — Client Component.
 - `AuthMenu` — Client Component؛ ورود/خروج.
 - `LoginForm` — Client Component؛ دو فرم و وضعیت pending/error/notice.
-- `Button` — دکمه مشترک با variantهای `primary`، `subtle`، `ghost`.
+- `Button` — دکمه مشترک با variantهای `primary`، `subtle`، `ghost` و `danger`.
+- `UserIdentityForm`، `UserRoleForm` و `UserStatusForm` — Client Component؛ سه فرم صفحه جزئیات کاربر.
+- `AdminRouteError` — Client Component مشترک برای `error.tsx` مسیرهای مدیریت.
+- `loading.tsx` — Server Component؛ اسکلت بارگذاری فهرست و جزئیات.
 
 ### ۱۰.۵. دسترسی‌پذیری
 
@@ -699,30 +782,80 @@ export function isOtpDeliveryConfigured(): boolean {
 - `dir="ltr"` برای فیلدهای ایمیل، رمز و کد.
 - `autoComplete` مناسب برای ایمیل، رمز و OTP.
 - `inputMode="numeric"` برای کد OTP.
+- `aria-busy="true"` و متن `role="status"` در حالت‌های بارگذاری.
+- `disabled` همراه با توضیح متنی برای فرم‌های غیرقابل‌تغییر.
+
+### ۱۰.۶. Design System
+
+پروژه یک design system کوچک و درون‌کد دارد؛ کتابخانه کامپوننت یا CSS-in-JS اضافه نشده است.
+
+- **توکن‌ها:** رنگ‌ها، شعاع گوشه و سایه‌ها در `src/app/globals.css` به‌صورت CSS variable تعریف شده‌اند و در Tailwind با نام‌های معنایی مثل `bg-surface`، `text-muted`، `border-border` و `rounded-card` استفاده می‌شوند.
+- **تم:** کلاس `.dark` روی `<html>` مقدار متغیرها را عوض می‌کند. کامپوننت‌ها نباید رنگ خام (`bg-gray-100`) داشته باشند؛ استفاده از توکن معنایی اجباری است.
+- **Button:** تنها کامپوننت مشترک در `src/components/ui/button.tsx` با variantهای `primary`، `subtle`، `ghost` و `danger` و sizeهای `sm`/`md`/`icon`. دکمه‌های لینک‌مانند از `next/link` با همان کلاس‌ها استفاده می‌کنند.
+- **فاصله‌گذاری و چیدمان:** الگوی رایج `mx-auto w-full max-w-5xl px-6 py-12` برای صفحه و `rounded-card border border-border bg-surface p-6` برای کارت است.
+- **RTL:** از logical propertyهای Tailwind (`ms-*`، `me-*`، `text-start`) و `dir` روی `<html>` استفاده می‌شود؛ استایل اختصاصی RTL نوشته نمی‌شود.
+
+قاعده: اگر الگویی فقط یک‌بار استفاده می‌شود، انتزاعی برای آن ساخته نمی‌شود. انتزاع وقتی توجیه دارد که حداقل دو مصرف واقعی و رفتار مشترک وجود داشته باشد.
+
+### ۱۰.۷. فرم‌ها و اعتبارسنجی
+
+React Hook Form و کتابخانه فرم اضافه نشده است. معماری واقعی چنین است:
+
+1. فرم یک Client Component است و با `useActionState` به Server Action وصل می‌شود.
+2. Server Action با `FormData` کار می‌کند، فیلدهای غیرمنتظره را رد می‌کند و سپس با Zod parse می‌کند.
+3. اسکیماها در `src/lib/validation/admin-users.ts` با `.strict()` تعریف شده‌اند؛ فیلدهایی مثل `role`، `isActive` یا `passwordHash` در فرم هویت پذیرفته نمی‌شوند (جلوگیری از mass assignment).
+4. خروجی اکشن یک `AdminActionState` است: `idle`، `success` یا `error` همراه با `code` و `fieldErrors`.
+5. خطاهای فیلد با `aria-invalid` و `aria-describedby` به ورودی وصل می‌شوند؛ خطای عمومی فقط وقتی نمایش داده می‌شود که خطای فیلد وجود نداشته باشد.
+6. پس از موفقیت، `revalidatePath` داده صفحه را تازه می‌کند و پیام موفقیت نمایش داده می‌شود.
+
+ترتیب امنیتی در Server Actionها:
+
+1. احراز هویت (`requireAuthenticatedViewerForAction` یا `requirePermissionForAction`).
+2. بررسی فیلدهای غیرمنتظره.
+3. اعتبارسنجی ورودی.
+4. بررسی مجوز وابسته به ورودی (`assertCan`).
+5. فراخوانی سرویس؛ سرویس actor را داخل تراکنش دوباره بررسی می‌کند.
+
+اعتبارسنجی سمت کلاینت فقط برای تجربه کاربری است؛ مرجع نهایی سرور است.
+
+### ۱۰.۸. الگوهای React و Clean Code
+
+- **Server Component پیش‌فرض:** صفحه‌ها داده را در سرور می‌خوانند. `"use client"` فقط برای فرم، منو، تم و error boundary استفاده می‌شود.
+- **مرز کلاینت کوچک:** هر فرم فقط همان فرم را مدیریت می‌کند؛ state مشترک به بالاتر منتقل نمی‌شود.
+- **`useActionState` به‌جای state دستی:** pending و نتیجه اکشن از React گرفته می‌شود و کد تکراری ندارد.
+- **`useSyncExternalStore` برای locale در کلاینت:** هوک `useLocale` مقدار را از `document.documentElement.lang` می‌خواند؛ setState در effect استفاده نمی‌شود.
+- **منطق کسب‌وکار در سرویس:** صفحه و اکشن فقط ورودی/خروجی و پیام هستند؛ قوانین در `src/lib/services` است.
+- **دسترسی داده در repository:** کوئری Prisma در `src/lib/repositories` و با select صریح است؛ `passwordHash` انتخاب نمی‌شود.
+- **خطاهای typed:** `UserManagementError`، `AuthenticationRequiredError` و `PermissionDeniedError` به کد قابل ترجمه تبدیل می‌شوند؛ متن خطای داخلی به کاربر نمی‌رسد.
+- **نام‌گذاری:** توابع با فعل (`getUserDetail`، `changeUserRole`)، کامپوننت‌ها با PascalCase و ثابت‌ها با UPPER_SNAKE_CASE.
+- **کامنت فقط برای «چرا»:** توضیح تصمیم‌های غیربدیهی مثل تراکنش Serializable یا شکل خطای driver adapter، نه تکرار نام تابع.
 
 ---
 
 ## ۱۱. اسکریپت‌ها و کنترل کیفیت
 
-| دستور                                 | کار                 |
-| ------------------------------------- | ------------------- |
-| `npm run dev`                         | اجرای توسعه         |
-| `npm run build`                       | build تولیدی        |
-| `npm run start`                       | اجرای build         |
-| `npm run lint`                        | ESLint              |
-| `npm run typecheck`                   | بررسی TypeScript    |
-| `npm run format`                      | فرمت با Prettier    |
-| `npm run format:check`                | بررسی فرمت          |
-| `npm run test:auth`                   | تست احراز هویت      |
-| `npm run db:generate`                 | تولید Prisma Client |
-| `npm run db:validate`                 | اعتبارسنجی schema   |
-| `npm run db:deploy`                   | اعمال migrationها   |
-| `npm run db:seed`                     | داده اولیه          |
-| `npm run db:studio`                   | Prisma Studio       |
-| `npm run db:migrate -- --name <name>` | migration جدید      |
-| `docker compose up -d --build`        | اجرای کامل تولیدی   |
-| `docker compose logs -f app`          | لاگ برنامه          |
-| `docker compose run --rm migrate`     | migration و seed    |
+| دستور                                 | کار                       |
+| ------------------------------------- | ------------------------- |
+| `npm run dev`                         | اجرای توسعه               |
+| `npm run build`                       | build تولیدی              |
+| `npm run start`                       | اجرای build               |
+| `npm run lint`                        | ESLint                    |
+| `npm run typecheck`                   | بررسی TypeScript          |
+| `npm run format`                      | فرمت با Prettier          |
+| `npm run format:check`                | بررسی فرمت                |
+| `npm run test`                        | تست احراز هویت و RBAC     |
+| `npm run test:auth`                   | تست احراز هویت            |
+| `npm run test:rbac`                   | تست RBAC و مدیریت کاربران |
+| `npm run admin:create`                | ساخت اولین مدیر           |
+| `npm run db:generate`                 | تولید Prisma Client       |
+| `npm run db:validate`                 | اعتبارسنجی schema         |
+| `npm run db:deploy`                   | اعمال migrationها         |
+| `npm run db:seed`                     | داده اولیه                |
+| `npm run db:studio`                   | Prisma Studio             |
+| `npm run db:migrate -- --name <name>` | migration جدید            |
+| `docker compose up -d --build`        | اجرای کامل تولیدی         |
+| `docker compose logs -f app`          | لاگ برنامه                |
+| `docker compose run --rm migrate`     | migration و seed          |
 
 قبل از commit یا تحویل، این ترتیب توصیه می‌شود:
 
@@ -730,11 +863,11 @@ export function isOtpDeliveryConfigured(): boolean {
 npm run typecheck
 npm run lint
 npm run format:check
-npm run test:auth
+npm run test
 npm run build
 ```
 
-`test:auth` به دیتابیس محلی نیاز دارد و باید پس از `db:deploy` اجرا شود.
+`test` به دیتابیس نیاز دارد و باید پس از `db:deploy` اجرا شود. تست‌ها را روی دیتابیس توسعه یا production اجرا نکنید؛ از یک دیتابیس دورریختنی استفاده کنید (بخش ۱۲.۲).
 
 ---
 
@@ -743,25 +876,44 @@ npm run build
 ### ۱۲.۱. اجرا
 
 ```bash
-npm run test:auth
+npm run test
 ```
 
-این اسکریپت از `node --test` و `tsx` استفاده می‌کند و `.env.local` را بارگذاری می‌کند.
+این اسکریپت از `node --test` و `tsx` استفاده می‌کند و `.env.local` را بارگذاری می‌کند. برای اجرای جداگانه:
+
+```bash
+npm run test:auth
+npm run test:rbac
+```
 
 ### ۱۲.۲. پیش‌نیاز
 
-- PostgreSQL محلی در حال اجرا.
+- PostgreSQL در حال اجرا.
 - `.env.local` با `DATABASE_URL`، `AUTH_SECRET` و `OTP_PEPPER`.
 - migrationها اعمال شده باشند.
 
+تست‌ها داده می‌سازند و حذف می‌کنند؛ بنابراین دیتابیس باید مخصوص تست باشد. یک روش قابل تکرار با Docker:
+
+```powershell
+docker run -d --name ticketfarsi-test-db `
+  -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=ticketfarsi_test `
+  -p 127.0.0.1:55432:5432 postgres:17-alpine
+
+$env:DATABASE_URL="postgresql://test:test@127.0.0.1:55432/ticketfarsi_test?schema=public"
+npm.cmd run db:deploy
+npm.cmd run test
+```
+
+`node --env-file` و `process.loadEnvFile` مقدار `DATABASE_URL` را که از قبل در محیط تنظیم شده بازنویسی نمی‌کنند؛ بنابراین متغیر محیطی تست بر `.env.local` اولویت دارد. پس از پایان کار، کانتینر تست را با `docker rm -f ticketfarsi-test-db` حذف کنید.
+
 ### ۱۲.۳. پوشش فعلی
 
-فایل `tests/auth/auth.test.ts` این موارد را بررسی می‌کند:
+`tests/auth/auth.test.ts` این موارد را بررسی می‌کند:
 
 1. هش و بررسی رمز عبور، شامل ورودی نادرست و هش نامعتبر.
 2. ورود موفق با رمز عبور و عدم بازگشت `passwordHash`.
 3. نرمال‌سازی ایمیل و رد رمز اشتباه و کاربر ناموجود.
-4. رد کاربر غیرفعال.
+4. رد کاربر غیر‌فعال.
 5. محدودیت نرخ ورود با رمز.
 6. هش شدن OTP، اتصال به کاربر و انقضا.
 7. موفقیت یک‌باره OTP و جلوگیری از reuse.
@@ -774,14 +926,31 @@ npm run test:auth
 14. رد کد نامعتبر و منقضی در ورود OTP.
 15. صحت فیلدهای JWT و رد توکن دستکاری‌شده یا secret اشتباه.
 
+`tests/rbac/rbac.test.ts` این موارد را بررسی می‌کند:
+
+1. کاتالوگ صریح مجوزها و نگاشت نقش‌ها؛ نبود wildcard.
+2. `assertCan` برای viewer ناموجود، غیر‌فعال و بدون مجوز.
+3. بازخوانی نقش و `isActive` از دیتابیس (اعمال فوری تغییر نقش و غیر‌فعال‌سازی).
+4. از دست دادن دسترسی actor غیر‌فعال حتی با viewer قدیمی.
+5. رد تلاش‌های privilege escalation و viewer جعلی در سرویس.
+6. رد تغییر نقش و غیر‌فعال‌سازی حساب توسط خود مدیر.
+7. نبود `passwordHash` در کوئری‌ها و Audit Log بدون رمز/هش.
+8. Audit Log با actor و metadata قبل/بعد.
+9. حفظ حداقل یک مدیر فعال در تغییر نقش و غیر‌فعال‌سازی هم‌زمان؛ فقط یک تغییر موفق می‌شود و Audit Log تراکنش رد‌شده باقی نمی‌ماند.
+10. رد فیلدهای mass assignment (`role`، `isActive`، `passwordHash`، `actorId`) توسط اسکیماهای `.strict()`.
+11. نرمال‌سازی و اعتبارسنجی نام، ایمیل و موبایل؛ رد ایمیل/موبایل نامعتبر.
+12. پارس امن query فهرست؛ نادیده گرفتن مقدار نامعتبر و آرایه به‌جای خطا.
+13. نگاشت پایدار خطاهای داخلی به کد قابل ترجمه.
+14. اتمیک بودن ویرایش هویت هنگام تعارض ایمیل یکتا؛ نام تغییر نمی‌کند.
+15. نبود Audit Log برای تغییر بی‌اثر (no-op) نقش یا وضعیت.
+
 ### ۱۲.۴. داده‌های تست
 
 تست یک کاربر موقت با ایمیل شامل suffix یکتا می‌سازد و در پایان، کاربر، کدهای OTP و شمارنده‌های rate limit مربوط به همان suffix را حذف می‌کند. با این حال:
 
-- تست روی همان دیتابیس توسعه اجرا می‌شود.
-- دیتابیس تست جداگانه وجود ندارد.
-- اجرای آن روی production توصیه نمی‌شود.
+- دیتابیس تست باید جدا و دورریختنی باشد (بخش ۱۲.۲)؛ روی دیتابیس توسعه یا production اجرا نشود.
 - اگر تست وسط کار متوقف شود، ممکن است داده موقت باقی بماند.
+- داده تست با suffix یکتا نام‌گذاری می‌شود تا اجرای هم‌زمان یا تکراری تداخل نکند.
 
 ### ۱۲.۵. چیزهایی که تست خودکار ندارند
 
@@ -790,7 +959,8 @@ npm run test:auth
 - تست بصری RTL/LTR و تم.
 - تست دسترسی‌پذیری با صفحه‌خوان.
 - تست ارسال واقعی ایمیل/پیامک.
-- تست بار و هم‌زمانی.
+- تست بار سنگین (load test)؛ فقط هم‌زمانی دو تغییر مدیر پوشش داده شده است.
+- تست End-to-End مرورگر برای جریان کامل ورود و ویرایش کاربر.
 
 ---
 
@@ -839,7 +1009,7 @@ npm run build
 
 ### ۱۳.۵. OTP ارسال نمی‌شود
 
-این مورد یک باگ نیست. `isOtpDeliveryConfigured()` همیشه `false` است و `deliverOtp` عمداً خطا می‌دهد. تنظیم `SMTP_*` کافی نیست؛ کد ارسال باید در فاز بعدی با provider تأییدشده پیاده‌سازی شود.
+این مورد یک باگ نیست. `isOtpDeliveryConfigured()` همیشه `false` است و `deliverOtp` عمداً خطا می‌دهد. تنظیم `SMTP_*` کافی نیست؛ کد ارسال باید در فاز بعدی با provider تأیید‌شده پیاده‌سازی شود.
 
 ### ۱۳.۶. خطای JWT در لاگ
 
@@ -851,7 +1021,7 @@ npm run build
 - `NEXTAUTH_URL` و `NEXT_PUBLIC_APP_URL` را با دامنه عمومی هماهنگ کنید.
 - پروکسی معکوس باید `Host` و `X-Forwarded-*` را درست منتقل کند.
 - اگر از چند دامنه استفاده می‌کنید، تنظیمات کوکی و callback را بازبینی کنید.
-- `Secure` در HTTP محلی غیرفعال است؛ این رفتار برای توسعه است.
+- `Secure` در HTTP محلی غیر‌فعال است؛ این رفتار برای توسعه است.
 
 ### ۱۳.۸. پورت اشغال است
 
@@ -890,23 +1060,24 @@ npm run start -- --port 3001
 - ورود با رمز عبور.
 - نشست JWT امن.
 - سرویس OTP با هش، انقضا، تلاش و rate limit.
-- تست‌های احراز هویت.
+- RBAC با کاتالوگ مجوز، guard صفحه/اکشن و بررسی مجدد در سرویس.
+- مدیریت کاربران: فهرست، جست‌وجو، فیلتر، جزئیات، ویرایش هویت، نقش و وضعیت.
+- محافظت از آخرین مدیر فعال و Audit Log تغییر نقش/وضعیت.
+- اسکریپت `admin:create` و پشتیبانی آن در image migrator.
+- تست‌های احراز هویت و RBAC.
 - Docker production چندمرحله‌ای، non-root و Compose کامل.
 - migration و seed خودکار پیش از شروع app.
 
 ### ۱۴.۲. نیمه‌پیاده‌سازی‌شده
 
 - OTP: منطق کامل، ارسال واقعی ندارد.
-- نقش کاربر: در data model و session وجود دارد، اما RBAC ندارد.
+- Audit Log: نوشته می‌شود، اما UI مشاهده و جست‌وجو ندارد.
 - جداول تیکت: ساختار وجود دارد، منطق و UI ندارد.
 
 ### ۱۴.۳. پیاده‌سازی‌نشده
 
 - ثبت‌نام.
-- مدیریت کاربران.
-- دعوت کاربر.
-- فعال/غیرفعال‌سازی از UI.
-- RBAC.
+- ساخت و دعوت کاربر جدید توسط مدیر.
 - بازیابی رمز.
 - تغییر رمز.
 - احراز هویت دومرحله‌ای.
@@ -924,7 +1095,7 @@ npm run start -- --port 3001
 
 ### ۱۴.۴. فازهای بعدی
 
-- فاز ۵: RBAC و مدیریت کاربران.
+- فاز ۵: RBAC و مدیریت کاربران ✅
 - فاز ۶: هسته تیکتینگ.
 - فاز ۷: مکالمه و پیوست.
 - فاز ۸: داشبوردها.
@@ -963,7 +1134,7 @@ npm run start -- --port 3001
 | خروج           | پیاده‌سازی شده                   | بله                               |
 | ورود با OTP    | منطق پیاده‌سازی شده، ارسال ندارد | نه                                |
 | ثبت‌نام        | پیاده‌سازی نشده                  | نه                                |
-| مدیریت کاربران | پیاده‌سازی نشده                  | نه                                |
-| RBAC           | پیاده‌سازی نشده                  | نه                                |
+| مدیریت کاربران | پیاده‌سازی شده                   | بله، فقط برای مدیر                |
+| RBAC           | پیاده‌سازی شده                   | بله، فقط برای مدیر                |
 | تیکت           | فقط ساختار دیتابیس               | نه                                |
 | بازیابی رمز    | فقط ساختار دیتابیس               | نه                                |

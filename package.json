@@ -21,7 +21,10 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "test:auth": "node --env-file=.env.local --import tsx --test tests/auth/auth.test.ts"
+    "admin:create": "node --import tsx scripts/create-admin.ts",
+    "test": "node --env-file=.env.local --import tsx --test tests/auth/auth.test.ts tests/rbac/rbac.test.ts",
+    "test:auth": "node --env-file=.env.local --import tsx --test tests/auth/auth.test.ts",
+    "test:rbac": "node --env-file=.env.local --import tsx --test tests/rbac/rbac.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

@@ -1,6 +1,6 @@
 # دیتابیس TICKETFARSI
 
-نسخه ۲ — پس از داکر‌سازی مستقل.
+نسخه ۳ — پس از فاز ۵ (RBAC و مدیریت کاربران).
 
 ## ۱. نمای کلی
 
@@ -64,21 +64,21 @@ Prisma 7 فایل `.env` را خودکار نمی‌خواند؛ `prisma.config.
 
 ## ۵. مدل‌ها
 
-| مدل                                            | نقش                                                                                                                    |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `User`                                         | کاربران با `Role` (USER/SUPPORT_AGENT/ADMIN)؛ `phone` اختیاری برای SMS OTP آینده؛ `passwordHash` تا فاز ۴ خالی می‌ماند |
-| `PasswordResetToken`                           | توکن هش‌شده بازیابی رمز                                                                                                |
-| `OtpCode`                                      | کد OTP هش‌شده با کانال EMAIL/SMS؛ جست‌وجو با `(identifier, channel, purpose, createdAt)`                               |
-| `RateLimitCounter`                             | شمارنده rate limit مبتنی بر پنجره زمانی                                                                                |
-| `TicketCategory` / `TicketCategoryTranslation` | دسته‌بندی دوزبانه، مستقل از زبان در کلید                                                                               |
-| `Ticket`                                       | شماره یکتا، وضعیت، اولویت، سازنده، کارشناس، زمان‌ها                                                                    |
-| `TicketMessage`                                | پیام عمومی یا یادداشت داخلی (`MessageType`)                                                                            |
-| `TicketAttachment`                             | همیشه به یک `TicketMessage` تعلق دارد؛ فایل خام خارج از DB                                                             |
-| `TicketHistory`                                | تاریخچه تغییرات؛ حذف تیکت تا وقتی history دارد ممنوع است                                                               |
-| `Notification`                                 | اعلان درون‌برنامه‌ای با وضعیت خوانده‌شده                                                                               |
-| `AuditLog`                                     | رویدادهای مهم با actor و metadata                                                                                      |
-| `SystemSetting`                                | تنظیمات کلید/مقدار JSON                                                                                                |
-| `AuthProviderSetting`                          | پیکربندی provider پیامک؛ `configEncrypted` فقط ciphertext (AES-256-GCM در لایه اپلیکیشن)                               |
+| مدل                                            | نقش                                                                                                                                                        |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `User`                                         | کاربران با `Role` (USER/SUPPORT_AGENT/ADMIN)؛ `phone` اختیاری برای SMS OTP؛ `passwordHash` فقط برای ورود با رمز و هرگز در کوئری‌های مدیریتی انتخاب نمی‌شود |
+| `PasswordResetToken`                           | توکن هش‌شده بازیابی رمز                                                                                                                                    |
+| `OtpCode`                                      | کد OTP هش‌شده با کانال EMAIL/SMS؛ جست‌وجو با `(identifier, channel, purpose, createdAt)`                                                                   |
+| `RateLimitCounter`                             | شمارنده rate limit مبتنی بر پنجره زمانی                                                                                                                    |
+| `TicketCategory` / `TicketCategoryTranslation` | دسته‌بندی دوزبانه، مستقل از زبان در کلید                                                                                                                   |
+| `Ticket`                                       | شماره یکتا، وضعیت، اولویت، سازنده، کارشناس، زمان‌ها                                                                                                        |
+| `TicketMessage`                                | پیام عمومی یا یادداشت داخلی (`MessageType`)                                                                                                                |
+| `TicketAttachment`                             | همیشه به یک `TicketMessage` تعلق دارد؛ فایل خام خارج از DB                                                                                                 |
+| `TicketHistory`                                | تاریخچه تغییرات؛ حذف تیکت تا وقتی history دارد ممنوع است                                                                                                   |
+| `Notification`                                 | اعلان درون‌برنامه‌ای با وضعیت خوانده‌شده                                                                                                                   |
+| `AuditLog`                                     | تغییر نقش و فعال/غیر‌فعال‌سازی کاربر با actor، action، entity و metadata قبل/بعد؛ بدون رمز یا هش                                                           |
+| `SystemSetting`                                | تنظیمات کلید/مقدار JSON                                                                                                                                    |
+| `AuthProviderSetting`                          | پیکربندی provider پیامک؛ `configEncrypted` فقط ciphertext (AES-256-GCM در لایه اپلیکیشن)                                                                   |
 
 ### روابط و حذف
 
@@ -107,12 +107,13 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 
 ## ۶. Migration
 
-- `20261203143513_init`: اولین migration، تولیدشده با `prisma migrate diff --from-empty --to-schema`. شامل enumها، ۱۴ جدول، indexها و foreign keyها.
+- `20261203143513_init`: اولین migration، تولید‌شده با `prisma migrate diff --from-empty --to-schema`. شامل enumها، ۱۴ جدول، indexها و foreign keyها.
 - `20261203152000_review_fixes`: `User.phone`، بازسازی `TicketAttachment`، `Restrict` برای `TicketHistory`، index جدید OTP و CHECK constraintها.
 - `migration_lock.toml` provider را `postgresql` نگه می‌دارد.
 - migration دستی ویرایش نمی‌شود؛ تغییر schema → migration جدید.
 - هر دو migration در محیط داکر روی دیتابیس PostgreSQL اعمال شده‌اند.
 - در Docker، `prisma migrate deploy` از طریق سرویس `migrate` و پیش از شروع `app` اجرا می‌شود.
+- فاز ۵ هیچ migration جدیدی ندارد: جدول `AuditLog`، `User.role` و `User.isActive` از فاز ۲ وجود دارند. RBAC در کد پیاده‌سازی شده و به جدول Permission/RolePermission نیاز ندارد.
 
 ## ۷. Seed
 
@@ -127,5 +128,6 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 ## ۹. محدودیت‌های فعلی
 
 - PostgreSQL فقط از طریق شبکه Docker و loopback میزبان در دسترس است؛ اتصال مستقیم از اینترنت وجود ندارد.
-- هیچ جدول یا منطق auth، RBAC، تیکت یا پیام در این فاز استفاده نمی‌شود؛ فقط ساختار داده تعریف شده است.
+- منطق auth، RBAC و مدیریت کاربران اکنون از `User` و `AuditLog` استفاده می‌کند؛ جدول‌های تیکت و پیام همچنان فقط ساختار داده دارند.
+- `AuditLog` در فاز ۵ فقط برای تغییر نقش و وضعیت کاربر نوشته می‌شود؛ UI یا مدیریت Audit Log در این فاز وجود ندارد.
 - backup خودکار در Compose تعریف نشده است؛ پشتیبان‌گیری دستی در راهنمای کاربر توضیح داده شده است.

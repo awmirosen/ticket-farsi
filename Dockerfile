@@ -31,6 +31,13 @@ FROM base AS migrator
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 COPY prisma.config.ts tsconfig.json ./
+# Phase 5 bootstrap: allow `docker compose run --rm migrate npm run admin:create`
+# without shipping the full application source in the migrator image.
+# create-admin imports these modules at runtime, so they must be copied too.
+COPY scripts ./scripts
+COPY src/lib/auth/password.ts ./src/lib/auth/password.ts
+COPY src/lib/auth/authorization.ts ./src/lib/auth/authorization.ts
+COPY src/lib/auth/permissions.ts ./src/lib/auth/permissions.ts
 # postinstall generates the Prisma client now that the schema exists.
 RUN npm ci
 

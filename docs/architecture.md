@@ -1,6 +1,6 @@
 # معماری TICKETFARSI
 
-نسخه ۲ — پایان فاز ۳.
+نسخه ۳ — پایان فاز ۵.
 
 ## ۱. نمای کلی
 
@@ -19,7 +19,7 @@ PostgreSQL
 ```
 
 - **Server Component پیش‌فرض.** Client Component فقط برای تعامل مرورگری.
-- **Server Action** برای mutation فرم‌ها. **Route Handler** فقط برای دانلود/آپلود فایل، health check و webhook آینده.
+- **Server Action** برای mutation فرم‌ها. **Route Handler** برای Auth.js، درخواست OTP، health check و در آینده دانلود/آپلود فایل و webhook.
 - اعتبارسنجی با Zod؛ همان اسکیما سمت کلاینت و سرور. اعتبار نهایی همیشه سرور است.
 - دسترسی به دیتابیس فقط در Repository. سرویس‌ها با Prisma مستقیم حرف نمی‌زنند.
 - خطاهای قابل نمایش با یک نوع مرکزی و کلید ترجمه؛ جزئیات داخلی به کاربر نمی‌رسد.
@@ -59,7 +59,7 @@ PostgreSQL
 ## ۵. طراحی بصری
 
 - توکن‌های رنگ semantic: `background`, `surface`, `surface-muted`, `foreground`, `muted`, `border`, `primary`, `danger`, `success`, `warning`, `ring`.
-- کامپوننت‌ها از utilityهای تولیدشده استفاده می‌کنند (`bg-surface`, `text-muted`, ...)؛ رنگ خام در کامپوننت hardcode نمی‌شود.
+- کامپوننت‌ها از utilityهای تولید‌شده استفاده می‌کنند (`bg-surface`, `text-muted`, ...)؛ رنگ خام در کامپوننت hardcode نمی‌شود.
 - dark mode با کلاس `.dark` روی `<html>` و `next-themes`؛ پیش‌فرض «سیستم» است و کاربر می‌تواند روشن/تاریک را انتخاب کند.
 - فونت Vazirmatn با `next/font/google` و `--font-vazirmatn`؛ fallback سیستمی برای فارسی و لاتین.
 - جهت RTL/LTR از `dir` روی `<html>` می‌آید و با utilityهای منطقی (`ms/me`, `ps/pe`, `start/end`) نوشته می‌شود.
@@ -100,3 +100,17 @@ src/
 - `app` فقط پس از healthy شدن `db` و موفقیت `migrate` شروع می‌شود.
 - ارتباط برنامه با دیتابیس از شبکه داخلی Compose و hostname `db` انجام می‌شود؛ پورت دیتابیس فقط روی loopback میزبان منتشر می‌شود.
 - schema و migrationهای موجود تغییر نکرده‌اند؛ داکر‌سازی فقط لایه استقرار را اضافه می‌کند.
+
+## ۹. RBAC و مدیریت کاربران (فاز ۵)
+
+- **کاتالوگ مجوزها در کد**: `src/lib/auth/permissions.ts` شامل `PERMISSIONS` و `ROLE_PERMISSIONS` است. هیچ wildcard، جدول دیتابیسی Permission یا RolePermission وجود ندارد.
+- **نقش‌ها**: فقط `USER`، `SUPPORT_AGENT` و `ADMIN`. `USER` فقط به حساب خودش دسترسی دارد؛ `SUPPORT_AGENT` هیچ مجوز مدیریت کاربر ندارد؛ `ADMIN` فقط مجوزهای صریح مدیریت کاربر را دارد.
+- **منبع حقیقت**: `getViewer()` در `src/lib/auth/session.ts` شناسه را از نشست Auth.js می‌گیرد، اما کاربر را با `id, name, email, role, isActive` از PostgreSQL می‌خواند. نقش داخل JWT فقط برای نمایش/سازگاری است و هرگز مبنای مجوز نیست.
+- **غیر‌فعال‌سازی فوری**: `loadViewerById` کاربر inactive یا حذف‌شده را `null` برمی‌گرداند؛ بنابراین JWT معتبر قبلی دسترسی ایجاد نمی‌کند. تغییر نقش هم در اولین درخواست بعدی از دیتابیس خوانده می‌شود.
+- **Guardها**: صفحات با `requireViewerForPage`/`requirePermissionForPage` به `/login` یا `/forbidden` هدایت می‌شوند؛ Server Actionها با `requirePermissionForAction` خطای typed می‌دهند. UI فقط نمایش است و مرز امنیتی نیست.
+- **بازبینی actor در سرویس**: `src/lib/services/user-management.ts` قبل از mutation، نقش و وضعیت actor را داخل همان تراکنش دوباره از دیتابیس می‌خواند. actor همیشه از viewer سرور می‌آید، نه از کلاینت.
+- **آخرین مدیر فعال**: تغییر نقش/وضعیت در تراکنش `Serializable` انجام می‌شود و تعداد مدیران فعال دوباره شمرده می‌شود. خطای serialization مربوط به driver adapter نیز retry می‌شود؛ در نتیجه دو درخواست هم‌زمان نمی‌توانند همه مدیران فعال را حذف کنند.
+- **اعتبارسنجی و mass assignment**: Zod با `.strict()` فقط فیلدهای مجاز را می‌پذیرد؛ `userId` از مسیر/اکشن می‌آید و فیلدهایی مثل `role`، `isActive`، `passwordHash` یا actor ساختگی از فرم پذیرفته نمی‌شوند.
+- **Audit Log**: هر تغییر نقش یا وضعیت در تراکنش خودش ثبت می‌شود و همراه با همان تغییر یک رکورد `AuditLog` با actor، action، entity و metadata قبل/بعد می‌سازد. رمز، هش، OTP و توکن ثبت نمی‌شود.
+- **Bootstrap**: `scripts/create-admin.ts` تنها راه ساخت اولین مدیر است. Docker، migration و seed هیچ کاربر `ADMIN` نمی‌سازند. اسکریپت اعتبارنامه را از `ADMIN_NAME`/`ADMIN_EMAIL`/`ADMIN_PASSWORD` می‌گیرد، از همان `hashPassword` استفاده می‌کند و در صورت وجود حساب متوقف می‌شود.
+- **بدون migration**: مدل‌ها و `AuditLog` از فاز ۲ وجود دارند؛ فاز ۵ فقط از آن‌ها استفاده می‌کند و migration جدیدی ندارد.

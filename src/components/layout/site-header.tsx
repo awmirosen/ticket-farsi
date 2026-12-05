@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { getServerSession } from "next-auth";
 
 import { AuthMenu } from "@/components/auth/auth-menu";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import type { Dictionary, Locale } from "@/i18n/config";
-import { authOptions } from "@/lib/auth/options";
+import { PERMISSIONS, can } from "@/lib/auth/permissions";
+import { getViewer } from "@/lib/auth/session";
 
 type SiteHeaderProps = {
   locale: Locale;
@@ -13,7 +13,7 @@ type SiteHeaderProps = {
 };
 
 export async function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
-  const session = await getServerSession(authOptions);
+  const viewer = await getViewer();
 
   return (
     <header className="border-b border-border bg-surface/80 backdrop-blur">
@@ -32,9 +32,20 @@ export async function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
         </Link>
 
         <div className="flex items-center gap-2">
+          {viewer && can(viewer.role, PERMISSIONS.USERS_READ) ? (
+            <Link
+              href="/admin/users"
+              className="rounded-full px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              {dictionary.admin.nav.users}
+            </Link>
+          ) : null}
           <LocaleSwitcher locale={locale} label={dictionary.common.selectLanguage} />
           <ThemeToggle label={dictionary.common.toggleTheme} />
-          <AuthMenu user={session?.user ?? null} dictionary={dictionary.auth} />
+          <AuthMenu
+            user={viewer ? { name: viewer.name, email: viewer.email } : null}
+            dictionary={dictionary.auth}
+          />
         </div>
       </div>
     </header>

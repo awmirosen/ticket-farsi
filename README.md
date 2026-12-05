@@ -1,8 +1,8 @@
 # TICKETFARSI
 
-سیستم مدیریت تیکت و پشتیبانی دوزبانه (فارسی / انگلیسی).
+سامانه مدیریت تیکت و پشتیبانی دوزبانه (فارسی / انگلیسی).
 
-> وضعیت: **فاز ۴ — احراز هویت با رمز عبور و OTP**، همراه با **داکر‌سازی کامل (Docker Compose)**. RBAC، مدیریت کاربران و تیکتینگ در فازهای بعدی اضافه می‌شوند. فاز ۵ هنوز شروع نشده است.
+> وضعیت: **فاز ۵ — RBAC و مدیریت کاربران**، همراه با **داکر‌سازی کامل (Docker Compose)**. مدیریت تیکت در فازهای بعدی اضافه می‌شود.
 
 ## مستندات
 
@@ -17,7 +17,7 @@
 - Git (برای دریافت پروژه).
 - یک مرورگر مدرن.
 
-Node.js، npm و PostgreSQL روی میزبان لازم نیستند؛ همه چیز داخل کانتینر اجرا می‌شود.
+Node.js، npm و PostgreSQL روی میزبان لازم نیستند؛ همه‌چیز داخل کانتینر اجرا می‌شود.
 
 برای توسعه محلی و اجرای اسکریپت‌های `npm`، Node.js 24 LTS (مطابق `.nvmrc` و `engines`) نیز لازم است. روی Windows دستورات npm را با `npm.cmd` اجرا کنید.
 
@@ -62,6 +62,23 @@ docker compose ps
 
 توقف کانتینرها داده را پاک نمی‌کند. فقط `down -v` (یا حذف دستی volume) داده‌ها را از بین می‌برد.
 
+## ساخت اولین مدیر
+
+برنامه هیچ مدیر پیش‌فرضی نمی‌سازد و Docker، migration یا seed هرگز کاربر `ADMIN` ایجاد نمی‌کند. پس از بالا آمدن سرویس‌ها، اولین مدیر را با اعتبارنامه صریح خودتان بسازید:
+
+```powershell
+$env:ADMIN_NAME="Site Administrator"
+$env:ADMIN_EMAIL="admin@example.com"
+$env:ADMIN_PASSWORD="یک-رمز-قوی-حداقل-۱۲-کاراکتر"
+docker compose run --rm -e ADMIN_NAME -e ADMIN_EMAIL -e ADMIN_PASSWORD migrate npm run admin:create
+Remove-Item Env:ADMIN_NAME, Env:ADMIN_EMAIL, Env:ADMIN_PASSWORD
+```
+
+- رمز عبور باید بین ۱۲ تا ۱۲۸ کاراکتر باشد.
+- اگر حسابی با همان ایمیل از قبل وجود داشته باشد، اسکریپت بدون تغییر آن متوقف می‌شود؛ حساب موجود به‌صورت خودکار به مدیر ارتقا داده نمی‌شود.
+- رمز عبور در لاگ‌ها چاپ نمی‌شود.
+- برای اجرای محلی بدون Docker: `npm.cmd run admin:create` پس از تنظیم `ADMIN_NAME`، `ADMIN_EMAIL`، `ADMIN_PASSWORD` و `DATABASE_URL`.
+
 ## اجرای محیط توسعه (اختیاری)
 
 ```bash
@@ -82,7 +99,10 @@ npm run dev
 | `npm run typecheck`    | بررسی TypeScript بدون تولید خروجی |
 | `npm run format`       | فرمت با Prettier                  |
 | `npm run format:check` | بررسی فرمت                        |
+| `npm run test`         | تست‌های احراز هویت و RBAC         |
 | `npm run test:auth`    | تست‌های احراز هویت و OTP          |
+| `npm run test:rbac`    | تست‌های RBAC و مدیریت کاربران     |
+| `npm run admin:create` | ساخت اولین مدیر با اعتبارنامه     |
 
 ## متغیرهای محیطی
 
@@ -101,7 +121,9 @@ npm run dev
 | `NEXT_PUBLIC_APP_URL` | خیر          | آدرس پایه برنامه، پیش‌فرض `http://localhost:3000`  |
 
 برای تولید هر secret: `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"`.
-ارسال OTP (SMTP/SMS) در فاز ۴ پیکربندی نشده است؛ شروع جریان OTP با پاسخ `503` بسته می‌شود و کد خام هرگز log نمی‌شود.
+ارسال OTP (SMTP/SMS) در فاز ۵ پیکربندی نشده است؛ شروع جریان OTP با پاسخ `503` بسته می‌شود و کد خام هرگز log نمی‌شود.
+
+`ADMIN_NAME`، `ADMIN_EMAIL` و `ADMIN_PASSWORD` فقط برای اجرای یک‌باره‌ی `admin:create` هستند و بخشی از پیکربندی دائمی برنامه نیستند. آن‌ها را در `.env` ذخیره نکنید.
 
 ## دیتابیس
 
@@ -143,11 +165,12 @@ npm run db:seed
 ## ساختار
 
 ```
-src/app          مسیرها، layout، route handlerها
+src/app          مسیرها، layout، route handlerها (شامل /admin/users)
 src/actions      Server Actionها
 src/components   کامپوننت‌های UI و layout
 src/i18n         واژه‌نامه‌ها، locale و جهت متن
-src/lib          زیرساخت مشترک (env، auth، otp، repositories، validation)
+src/lib          زیرساخت مشترک (env، auth، RBAC، services، repositories، validation)
+scripts          اسکریپت یک‌باره‌ی ساخت اولین مدیر
 prisma           schema، migrationها و seed
 docs             مستندات معماری و تصمیم‌ها
 Dockerfile       build چندمرحله‌ای تولیدی
@@ -173,12 +196,12 @@ docker-compose.yml  سرویس‌های db، migrate و app
 2. دیتابیس (Prisma + PostgreSQL) ✅
 3. دوزبانگی، RTL/LTR، تم ✅
 4. احراز هویت (Auth.js v4 + OTP) ✅
-5. RBAC و مدیریت کاربران
-6. هسته تیکتینگ
+5. RBAC و مدیریت کاربران ✅
+6. هسته تیکت
 7. مکالمه و پیوست
 8. داشبوردها
 9. اعلان‌ها و Audit Log
-10. تنظیمات ادمین
+10. تنظیمات مدیر
 11. تست و بازبینی امنیتی
 12. داکر ✅ (به‌صورت مستقل و پیش از فاز ۵ انجام شد)
 13. مستندات نهایی
