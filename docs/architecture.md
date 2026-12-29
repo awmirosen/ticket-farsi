@@ -1,6 +1,6 @@
 # معماری TICKETFARSI
 
-نسخه ۴ — پایان فاز ۶.
+نسخه ۵ — پایان فاز ۷.
 
 ## ۱. نمای کلی
 
@@ -12,14 +12,15 @@ UI (Server / Client Components)
 Server Actions / Route Handlers     ورودی، auth، validation
         ↓
 Service Layer                       قوانین کسب‌وکار، transaction
+        ├─ AttachmentStorage        رابط ذخیره‌سازی فایل (قابل جایگزینی با object storage)
         ↓
 Repository Layer                    کوئری‌های Prisma
         ↓
-PostgreSQL
+PostgreSQL + private uploads volume (بایت‌های خام پیوست‌ها)
 ```
 
 - **Server Component پیش‌فرض.** Client Component فقط برای تعامل مرورگری.
-- **Server Action** برای mutation فرم‌ها. **Route Handler** برای Auth.js، درخواست OTP، health check و در آینده دانلود/آپلود فایل و webhook.
+- **Server Action** برای mutation فرم‌ها (از جمله ایجاد پاسخ عمومی/یادداشت داخلی). **Route Handler** برای Auth.js، درخواست OTP، health check و آپلود/دانلود پیوست فایل.
 - اعتبارسنجی با Zod؛ همان اسکیما سمت کلاینت و سرور. اعتبار نهایی همیشه سرور است.
 - دسترسی به دیتابیس فقط در Repository. سرویس‌ها با Prisma مستقیم حرف نمی‌زنند.
 - خطاهای قابل نمایش با یک نوع مرکزی و کلید ترجمه؛ جزئیات داخلی به کاربر نمی‌رسد.
@@ -96,10 +97,11 @@ src/
 
 - `db`: PostgreSQL 17 Alpine با volume ماندگار `ticketfarsi_pgdata` و healthcheck.
 - `migrate`: سرویس یک‌باره با Prisma CLI؛ `prisma migrate deploy` و seed را اجرا می‌کند.
-- `app`: image چندمرحله‌ای Next.js standalone، اجرای non-root، healthcheck روی `/api/health`.
+- `app`: image چندمرحله‌ای Next.js standalone، اجرای non-root، healthcheck روی `/api/health`، و volume نام‌دار خصوصی `ticketfarsi_uploads` روی `/var/lib/ticketfarsi/uploads` با مالکیت `nextjs:nodejs` (UID/GID 1001) و مجوز `700`.
 - `app` فقط پس از healthy شدن `db` و موفقیت `migrate` شروع می‌شود.
 - ارتباط برنامه با دیتابیس از شبکه داخلی Compose و hostname `db` انجام می‌شود؛ پورت دیتابیس فقط روی loopback میزبان منتشر می‌شود.
-- schema و migrationهای موجود تغییر نکرده‌اند؛ داکر‌سازی فقط لایه استقرار را اضافه می‌کند.
+- `uploads` هیچ مسیر وب یا mount عمومی ندارد؛ دانلود فقط از Route Handler احراز هویت‌شده انجام می‌شود. `docker compose down -v` هر دو volume داده و پیوست را حذف می‌کند، بنابراین پشتیبان‌گیری باید هماهنگ انجام شود.
+- schema و migrationهای فاز ۶ تغییری نکرده‌اند؛ فاز ۷ از جداول موجود `TicketMessage` و `TicketAttachment` استفاده می‌کند و migration جدیدی ندارد. داکر‌سازی لایه استقرار و volume خصوصی را اضافه می‌کند.
 
 ## ۹. RBAC و مدیریت کاربران (فاز ۵)
 
@@ -118,7 +120,7 @@ src/
 ## ۱۰. هسته تیکت (فاز ۶)
 
 - **دامنه**: یک سازمان واحد، بدون multi-tenant. نقش‌ها همان `USER`، `SUPPORT_AGENT` و `ADMIN` هستند و چند مدیر مجاز است.
-- **مجوزهای صریح**: `tickets.create`، `tickets.readOwn`، `tickets.readAll`، `tickets.assign`، `tickets.changeStatus`، `tickets.changePriority` و `tickets.changeCategory` به `PERMISSIONS` اضافه شده‌اند. `USER` فقط ایجاد و خواندن تیکت‌های خودش را دارد؛ `SUPPORT_AGENT` تیکت‌ها را می‌خواند و مدیریت می‌کند؛ `ADMIN` همه مجوزها را دارد. هیچ wildcard وجود ندارد.
+- **مجوزهای صریح**: `tickets.create`، `tickets.readOwn`، `tickets.readAll`، `tickets.assign`، `tickets.changeStatus`، `tickets.changePriority` و `tickets.changeCategory` به `PERMISSIONS` اضافه شده‌اند. `USER` فقط ایجاد و خواندن تیکت‌های خودش را دارد؛ `SUPPORT_AGENT` تیکت‌ها را می‌خواند و مدیریت می‌کند؛ `ADMIN` همه مجوزها را دارد. هیچ wildcard وجود ندارد. فاز ۷ چهار مجوز صریح `messages.readPublic`، `messages.createPublic`، `messages.readInternal` و `messages.createInternal` را اضافه کرده است: `USER` فقط دو مجوز عمومی، و `SUPPORT_AGENT`/`ADMIN` هر چهار مجوز را دارند.
 - **شماره اتمیک**: جدول `TicketNumberCounter` برای هر سال میلادی در `Asia/Tehran` یک شمارنده دارد. تخصیص با `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` داخل همان تراکنش ایجاد تیکت انجام می‌شود و از `999999` فراتر نمی‌رود. migration جدید شمارنده سال‌های موجود را از بالاترین شماره معتبر `TF-YYYY-NNNNNN` پر می‌کند و شماره‌های قدیمی را تغییر نمی‌دهد.
 - **ایجاد تیکت**: فقط `title`، `description` و `categoryId` از فرم پذیرفته می‌شوند. `creatorId` از viewer دیتابیسی، `number` از شمارنده، و `status`/`priority`/`assigneeId` از مقادیر اولیه سمت سرور می‌آیند. دسته‌بندی باید فعال باشد.
 - **خواندن**: فهرست و جزئیات برای `USER` به `creatorId` خودش محدود می‌شود. سرویس‌های خواندن نقش و وضعیت actor را دوباره از PostgreSQL می‌خوانند و به viewer قدیمی یا جعلی اعتماد نمی‌کنند. دسترسی به تیکت دیگران عمداً `NOT_FOUND`/۴۰۴ می‌دهد تا enumeration ممکن نباشد.
@@ -126,3 +128,14 @@ src/
 - **تاریخچه**: فقط `TicketHistory` با کاتالوگ پایدار `TICKET_CREATED`، `TICKET_ASSIGNED`، `TICKET_STATUS_CHANGED`، `TICKET_PRIORITY_CHANGED` و `TICKET_CATEGORY_CHANGED` نوشته می‌شود. تاریخچه append-only است و در همان تراکنش mutation ثبت می‌شود. هیچ `TicketMessage`، `TicketAttachment`، `Notification` یا `AuditLog` در فاز ۶ نوشته نمی‌شود.
 - **تراکنش**: helper مشترک `src/lib/db/transactions.ts` تراکنش `Serializable` را با retry خطای serialization اجرا می‌کند. سرویس تیکت قبل از هر mutation نقش و وضعیت actor را دوباره از PostgreSQL می‌خواند.
 - **UI**: مسیرهای `/tickets`، `/tickets/new` و `/tickets/[id]` با Server Component، Server Action، `useActionState`، فیلتر وضعیت/اولویت/دسته و تاریخچه دوزبانه. ناوبری «تیکت‌ها» فقط برای کاربری نمایش داده می‌شود که مجوز خواندن تیکت خودش یا همه تیکت‌ها را دارد.
+
+## ۱۱. مکالمه و پیوست (فاز ۷)
+
+- **پیام‌ها**: `TicketMessage` با `type` از `MessageType` (`PUBLIC`/`INTERNAL`). `PUBLIC` برای سازنده تیکت و کارشناسان قابل مشاهده است؛ `INTERNAL` فقط برای نقش‌های دارای `messages.readInternal`. ترتیب قطعی `createdAt asc, id asc` است و UI برچسب/کادر متمایز برای یادداشت داخلی دارد. ایجاد پیام از Server Action انجام می‌شود؛ `authorId` و `type` همیشه سمت سرور از viewer دیتابیسی و نوع اکشن تعیین می‌شوند و فیلدهای اضافه رد می‌شوند.
+- **کنترل دسترسی**: سرویس‌ها actor را از دیتابیس و داخل تراکنش دوباره بررسی می‌کنند. `USER` فقط تیکت و پیام‌های عمومی متعلق به تیکت خودش را می‌خواند/ایجاد می‌کند؛ `SUPPORT_AGENT` و `ADMIN` همه تیکت‌ها و یادداشت‌های داخلی را می‌بینند. تیکت/پیام/پیوست غیرقابل‌دسترس یا ناموجود عمداً یک پاسخ `NOT_FOUND`/۴۰۴ یکسان می‌دهد تا enumeration و افشای وجود یادداشت داخلی ممکن نباشد.
+- **چرخه وضعیت**: طبق قاعده فاز ۶، تیکت `CLOSED` پاسخ عمومی، یادداشت داخلی یا پیوست جدید نمی‌پذیرد (`TICKET_CLOSED`). این جریان وضعیت را به‌صورت خودکار باز نمی‌کند؛ بازگشایی فقط با mutation وضعیت مجاز فاز ۶ انجام می‌شود.
+- **اعتبارسنجی پیام**: بدنه پس از trim بین ۱ تا ۱۰۰۰۰ کاراکتر؛ درخواست‌های خالی، بزرگ یا دارای فیلدهای اضافه مثل `authorId`/`uploaderId`/`messageId`/`storedName` رد می‌شوند. پیام‌ها/پیوست‌های فاز ۷ هیچ `Notification` یا `AuditLog` نمی‌نویسند.
+- **مرز ذخیره‌سازی**: سرویس فقط با رابط `AttachmentStorage` (`save`, `read`, `delete`) کار می‌کند. `LocalAttachmentStorage` بایت‌ها را در `ATTACHMENT_STORAGE_DIR` خصوصی با نام تصادفی opaque و `writeFile` انحصاری (`wx`, mode `0600`) ذخیره می‌کند و مسیر را به ریشه محدود می‌کند؛ نام ذخیره‌سازی هرگز در پاسخ‌ها/UI برنمی‌گردد. این مرز امکان جایگزینی با object storage در آینده را بدون تغییر منطق کسب‌وکار می‌دهد. هیچ ارائه‌دهنده خارجی در فاز ۷ استفاده نمی‌شود.
+- **اعتبارسنجی پیوست**: حداکثر ۱۰ مگابایت برای هر فایل و ۵ پیوست برای هر پیام (شامل شمارش پیوست‌های قبلی همان پیام)؛ فقط PDF (`%PDF-`)، PNG، JPEG، WEBP با امضای واقعی و متن ساده UTF-8 بدون بایت صفر. نام نمایشی پاک‌سازی و طول آن محدود می‌شود؛ نوع/پسوند ناسازگار رد می‌شود. پارس multipart فقط فیلد تکراری `files` را می‌پذیرد، سقف حجم بدنه را حتی برای درخواست chunked اعمال می‌کند و فیلدهای اضافه را رد می‌کند. در خطای اعتبارسنجی، ذخیره‌سازی فایل یا ثبت دیتابیس، فایل‌های ذخیره‌شده پاک و تراکنش rollback می‌شود.
+- **آپلود/دانلود**: `POST /api/messages/[id]/attachments` فقط برای پیام قابل‌دسترس و با مجوز ایجاد همان نوع پیام؛ `GET /api/attachments/[id]` با بررسی مجدد نشست، نقش/وضعیت actor، دسترسی تیکت و نوع پیام. پاسخ دانلود با `Content-Disposition: attachment`، `X-Content-Type-Options: nosniff`، CSP sandbox و `Cache-Control: private, no-store` است؛ پیوست یادداشت داخلی برای `USER` و همچنین شناسه ناموجود هر دو `404` می‌دهند. پیوست‌های داخلی در فهرست پیام `USER` اصلاً select نمی‌شوند.
+- **Volume و پشتیبان**: در Docker فایل‌های خام در volume نام‌دار `ticketfarsi_uploads` روی `/var/lib/ticketfarsi/uploads` قرار می‌گیرند که فقط داخل کانتینر `app` و با کاربر non-root قابل خواندن/نوشتن است. پورت یا وب‌مسیر مستقیم ندارد و باید همراه دیتابیس پشتیبان‌گیری/بازیابی شود. `docker compose down -v` هر دو volume را حذف می‌کند.

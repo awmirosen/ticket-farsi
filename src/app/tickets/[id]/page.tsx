@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { TicketConversation } from "@/components/tickets/ticket-conversation";
 import {
   TicketAssignmentForm,
   TicketCategoryForm,
@@ -120,7 +121,8 @@ export default async function TicketDetailPage({ params }: TicketDetailPageProps
     notFound();
   }
 
-  const { ticket, history, categories, assignableAgents, userNames, permissions } = detail;
+  const { ticket, history, messages, categories, assignableAgents, userNames, permissions } =
+    detail;
   const dateFormatter = new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -211,6 +213,15 @@ export default async function TicketDetailPage({ params }: TicketDetailPageProps
           {ticket.description}
         </p>
       </section>
+
+      <TicketConversation
+        ticketId={ticket.id}
+        ticketStatus={ticket.status}
+        messages={messages}
+        permissions={permissions}
+        dictionary={dictionary.tickets}
+        locale={locale}
+      />
 
       {canManage ? (
         <section className="mt-8">

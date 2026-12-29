@@ -13,6 +13,11 @@ export const TICKET_ERROR_CODES = [
   "INVALID_PRIORITY",
   "INVALID_TRANSITION",
   "TICKET_NUMBER_EXHAUSTED",
+  "TICKET_CLOSED",
+  "ATTACHMENT_LIMIT_EXCEEDED",
+  "ATTACHMENT_TOO_LARGE",
+  "ATTACHMENT_TYPE_NOT_ALLOWED",
+  "ATTACHMENT_INVALID",
   "CONFLICT",
   "UNKNOWN",
 ] as const;
@@ -26,6 +31,7 @@ export const TICKET_FIELD_ERROR_CODES = [
   "assignee_invalid",
   "status_invalid",
   "priority_invalid",
+  "body_invalid",
   "invalid",
 ] as const;
 

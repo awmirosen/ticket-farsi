@@ -11,6 +11,9 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
   OTP_PEPPER: z.string().min(32, "OTP_PEPPER must be at least 32 characters"),
+  // Private directory for uploaded ticket attachments. In Docker this is a
+  // persistent named volume, never a directory under public/.
+  ATTACHMENT_STORAGE_DIR: z.string().trim().min(1).default("./uploads"),
 });
 
 const parsed = envSchema.safeParse({
@@ -19,6 +22,7 @@ const parsed = envSchema.safeParse({
   DATABASE_URL: process.env.DATABASE_URL,
   AUTH_SECRET: process.env.AUTH_SECRET,
   OTP_PEPPER: process.env.OTP_PEPPER,
+  ATTACHMENT_STORAGE_DIR: process.env.ATTACHMENT_STORAGE_DIR,
 });
 
 if (!parsed.success) {

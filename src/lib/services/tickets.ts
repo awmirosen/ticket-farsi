@@ -8,6 +8,7 @@ import {
 import { can, PERMISSIONS, type Permission } from "@/lib/auth/permissions";
 import type { Viewer } from "@/lib/auth/viewer";
 import { TransactionConflictError, runSerializableTransaction } from "@/lib/db/transactions";
+import { listTicketMessagesForViewer, type TicketMessageRecord } from "@/lib/repositories/messages";
 import {
   allocateTicketNumber,
   createTicketHistoryWithClient,
@@ -85,11 +86,15 @@ export type TicketDetailPermissions = {
   canChangeStatus: boolean;
   canChangePriority: boolean;
   canChangeCategory: boolean;
+  canCreatePublicMessage: boolean;
+  canCreateInternalNote: boolean;
+  canViewInternalMessages: boolean;
 };
 
 export type TicketDetailResult = {
   ticket: TicketDetailRecord;
   history: TicketHistoryRecord[];
+  messages: TicketMessageRecord[];
   categories: TicketCategoryRecord[];
   assignableAgents: AssignableAgent[];
   userNames: Record<string, string>;
@@ -335,15 +340,25 @@ export async function getTicketDetail(
     return null;
   }
 
+  const canViewInternalMessages = can(access.actor.role, PERMISSIONS.MESSAGES_READ_INTERNAL);
+
   const permissions: TicketDetailPermissions = {
     canAssign: can(access.actor.role, PERMISSIONS.TICKETS_ASSIGN),
     canChangeStatus: can(access.actor.role, PERMISSIONS.TICKETS_CHANGE_STATUS),
     canChangePriority: can(access.actor.role, PERMISSIONS.TICKETS_CHANGE_PRIORITY),
     canChangeCategory: can(access.actor.role, PERMISSIONS.TICKETS_CHANGE_CATEGORY),
+    canCreatePublicMessage: can(access.actor.role, PERMISSIONS.MESSAGES_CREATE_PUBLIC),
+    canCreateInternalNote: can(access.actor.role, PERMISSIONS.MESSAGES_CREATE_INTERNAL),
+    canViewInternalMessages,
   };
 
-  const [history, categories, assignableAgents] = await Promise.all([
+  const [history, messages, categories, assignableAgents] = await Promise.all([
     listTicketHistory(ticket.id),
+    listTicketMessagesForViewer({
+      ticketId: ticket.id,
+      creatorId: access.creatorId,
+      includeInternal: canViewInternalMessages,
+    }),
     listTicketCategoriesFromDb(),
     permissions.canAssign ? listAssignableAgents() : Promise.resolve([]),
   ]);
@@ -351,6 +366,10 @@ export async function getTicketDetail(
   const userIds = new Set<string>([ticket.creator.id]);
   if (ticket.assignee) {
     userIds.add(ticket.assignee.id);
+  }
+
+  for (const message of messages) {
+    userIds.add(message.author.id);
   }
 
   for (const entry of history) {
@@ -374,6 +393,7 @@ export async function getTicketDetail(
   return {
     ticket,
     history,
+    messages,
     categories,
     assignableAgents,
     userNames,

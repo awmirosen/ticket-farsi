@@ -2,7 +2,7 @@
 
 سامانه مدیریت تیکت و پشتیبانی دوزبانه (فارسی / انگلیسی).
 
-> وضعیت: **فاز ۶ — هسته تیکت** (ایجاد، فهرست، جزئیات، واگذاری، وضعیت، اولویت، دسته‌بندی و تاریخچه)، همراه با **فاز ۵ (RBAC و مدیریت کاربران)** و **داکر‌سازی کامل (Docker Compose)**. مکالمه، پیوست، اعلان و Audit Log UI در فازهای بعدی اضافه می‌شوند.
+> وضعیت: **فاز ۷ — مکالمه و پیوست** (پاسخ عمومی، یادداشت داخلی، فهرست پیام‌ها و پیوست امن روی volume خصوصی)، همراه با **فاز ۶ (هسته تیکت)**، **فاز ۵ (RBAC و مدیریت کاربران)** و **داکر‌سازی کامل (Docker Compose)**. اعلان‌ها و Audit Log UI در فازهای بعدی اضافه می‌شوند.
 
 ## مستندات
 
@@ -37,7 +37,7 @@ docker compose ps
 - تیکت‌ها: <http://localhost:3000/tickets>
 - بررسی سلامت: <http://localhost:3000/api/health>
 
-در اولین اجرا، سرویس یک‌باره‌ی `migrate` پس از healthy شدن PostgreSQL، migrationها را اعمال و seed را اجرا می‌کند و تنها پس از موفقیت آن، سرویس `app` شروع می‌شود. داده‌های PostgreSQL در volume نام‌دار `ticketfarsi_pgdata` باقی می‌مانند.
+در اولین اجرا، سرویس یک‌باره‌ی `migrate` پس از healthy شدن PostgreSQL، migrationها را اعمال و seed را اجرا می‌کند و تنها پس از موفقیت آن، سرویس `app` شروع می‌شود. داده‌های PostgreSQL در volume نام‌دار `ticketfarsi_pgdata` و فایل‌های خام پیوست‌ها در volume خصوصی `ticketfarsi_uploads` (فقط داخل کانتینر `app` و برای کاربر non-root) باقی می‌مانند. هیچ مسیر عمومی برای دسترسی مستقیم به فایل‌ها وجود ندارد و دانلود فقط از Route Handler احراز هویت‌شده انجام می‌شود.
 
 > برای ساخت secret:
 >
@@ -61,7 +61,7 @@ docker compose ps
 | `docker compose up -d --build`    | به‌روزرسانی پس از `git pull`                         |
 | `docker compose run --rm migrate` | اجرای دستی migrationها و seed                        |
 
-توقف کانتینرها داده را پاک نمی‌کند. فقط `down -v` (یا حذف دستی volume) داده‌ها را از بین می‌برد.
+توقف کانتینرها داده را پاک نمی‌کند. فقط `down -v` (یا حذف دستی volume) هم دیتابیس و هم پیوست‌ها را از بین می‌برد؛ برای پشتیبان‌گیری از هر دو volume به بخش پشتیبان‌گیری در راهنمای کاربر مراجعه کنید.
 
 ## ساخت اولین مدیر
 
@@ -91,36 +91,40 @@ npm run dev
 
 ## اسکریپت‌ها
 
-| دستور                  | کار                               |
-| ---------------------- | --------------------------------- |
-| `npm run dev`          | اجرای محیط توسعه                  |
-| `npm run build`        | build تولیدی                      |
-| `npm run start`        | اجرای build تولیدی                |
-| `npm run lint`         | ESLint                            |
-| `npm run typecheck`    | بررسی TypeScript بدون تولید خروجی |
-| `npm run format`       | فرمت با Prettier                  |
-| `npm run format:check` | بررسی فرمت                        |
-| `npm run test`         | تست‌های احراز هویت، RBAC و تیکت   |
-| `npm run test:auth`    | تست‌های احراز هویت و OTP          |
-| `npm run test:rbac`    | تست‌های RBAC و مدیریت کاربران     |
-| `npm run test:tickets` | تست‌های هسته تیکت                 |
-| `npm run admin:create` | ساخت اولین مدیر با اعتبارنامه     |
+| دستور                   | کار                                           |
+| ----------------------- | --------------------------------------------- |
+| `npm run dev`           | اجرای محیط توسعه                              |
+| `npm run build`         | build تولیدی                                  |
+| `npm run start`         | اجرای build تولیدی                            |
+| `npm run lint`          | ESLint                                        |
+| `npm run typecheck`     | بررسی TypeScript بدون تولید خروجی             |
+| `npm run format`        | فرمت با Prettier                              |
+| `npm run format:check`  | بررسی فرمت                                    |
+| `npm run test`          | تست‌های احراز هویت، RBAC، تیکت و مکالمه/پیوست |
+| `npm run test:auth`     | تست‌های احراز هویت و OTP                      |
+| `npm run test:rbac`     | تست‌های RBAC و مدیریت کاربران                 |
+| `npm run test:tickets`  | تست‌های هسته تیکت                             |
+| `npm run test:messages` | تست‌های مکالمه، دسترسی و پیوست‌ها             |
+| `npm run admin:create`  | ساخت اولین مدیر با اعتبارنامه                 |
 
 ## متغیرهای محیطی
 
 برای Docker فایل `.env.example` را به `.env` و برای توسعه محلی به `.env.local` کپی کنید. اعتبارسنجی با Zod در `src/lib/env.ts` انجام می‌شود و برنامه با مقدار نامعتبر بالا نمی‌آید.
 
-| متغیر                 | ضروری        | توضیح                                              |
-| --------------------- | ------------ | -------------------------------------------------- |
-| `DATABASE_URL`        | بله (توسعه)  | رشته اتصال PostgreSQL برای ابزارهای میزبان         |
-| `AUTH_SECRET`         | بله          | امضای JWT نشست Auth.js (حداقل ۳۲ کاراکتر)          |
-| `OTP_PEPPER`          | بله          | کلید سمت سرور برای hash کردن کدهای OTP             |
-| `POSTGRES_PASSWORD`   | بله (Docker) | رمز دیتابیس؛ باید با volume فعلی هماهنگ باشد       |
-| `POSTGRES_DB`         | خیر          | نام دیتابیس، پیش‌فرض `ticketfarsi`                 |
-| `POSTGRES_USER`       | خیر          | کاربر دیتابیس، پیش‌فرض `ticketfarsi`               |
-| `APP_PORT`            | خیر          | پورت میزبان برنامه، پیش‌فرض `3000`                 |
-| `NEXTAUTH_URL`        | خیر          | آدرس پایه Auth.js، پیش‌فرض `http://localhost:3000` |
-| `NEXT_PUBLIC_APP_URL` | خیر          | آدرس پایه برنامه، پیش‌فرض `http://localhost:3000`  |
+| متغیر                    | ضروری        | توضیح                                                                                                                                                    |
+| ------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`           | بله (توسعه)  | رشته اتصال PostgreSQL برای ابزارهای میزبان                                                                                                               |
+| `AUTH_SECRET`            | بله          | امضای JWT نشست Auth.js (حداقل ۳۲ کاراکتر)                                                                                                                |
+| `OTP_PEPPER`             | بله          | کلید سمت سرور برای hash کردن کدهای OTP                                                                                                                   |
+| `POSTGRES_PASSWORD`      | بله (Docker) | رمز دیتابیس؛ باید با volume فعلی هماهنگ باشد                                                                                                             |
+| `POSTGRES_DB`            | خیر          | نام دیتابیس، پیش‌فرض `ticketfarsi`                                                                                                                       |
+| `POSTGRES_USER`          | خیر          | کاربر دیتابیس، پیش‌فرض `ticketfarsi`                                                                                                                     |
+| `APP_PORT`               | خیر          | پورت میزبان برنامه، پیش‌فرض `3000`                                                                                                                       |
+| `NEXTAUTH_URL`           | خیر          | آدرس پایه Auth.js، پیش‌فرض `http://localhost:3000`                                                                                                       |
+| `NEXT_PUBLIC_APP_URL`    | خیر          | آدرس پایه برنامه، پیش‌فرض `http://localhost:3000`                                                                                                        |
+| `ATTACHMENT_STORAGE_DIR` | خیر          | پوشه خصوصی فایل‌های پیوست در اجرای محلی بدون Docker، پیش‌فرض `./uploads`؛ در Docker Compose روی volume برابر `/var/lib/ticketfarsi/uploads` تنظیم می‌شود |
+
+`ATTACHMENT_STORAGE_DIR` هرگز نباید داخل `public/` یا مسیر سروشده توسط وب باشد. در Docker مقدار آن با volume نام‌دار `uploads` و مالکیت کاربر `nextjs` مدیریت می‌شود و نباید از بیرون کانتینر روی وب منتشر شود.
 
 برای تولید هر secret: `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"`.
 ارسال OTP (SMTP/SMS) هنوز پیکربندی نشده است؛ شروع جریان OTP با پاسخ `503` بسته می‌شود و کد خام هرگز log نمی‌شود.
@@ -130,6 +134,8 @@ npm run dev
 ## دیتابیس
 
 PostgreSQL 17 داخل Docker Compose (سرویس `db`) اجرا می‌شود؛ PostgreSQL بومی نصب نمی‌شود. در اجرای تولیدی، داده در volume ماندگار `ticketfarsi_pgdata` ذخیره می‌شود و پورت دیتابیس فقط روی loopback میزبان (`127.0.0.1:5432`) باز است تا ابزارهای توسعه و تست میزبان بتوانند وصل شوند.
+
+فقط **متادیتای** پیوست‌ها (نام نمایشی، نوع، حجم، نام ذخیره‌سازی مات و ارجاع به پیام) در PostgreSQL ذخیره می‌شود. بایت‌های فایل در `ATTACHMENT_STORAGE_DIR` داخل volume خصوصی `ticketfarsi_uploads` نگهداری می‌شوند و از طریق `/api/attachments/[id]` با احراز هویت و مجوز تیکت/پیام سرو می‌شوند. پیوست‌های یادداشت داخلی هرگز برای `USER` قابل مشاهده یا دانلود نیستند. سقف هر فایل ۱۰ مگابایت، سقف هر پیام ۵ پیوست و انواع مجاز PDF، PNG/JPEG/WEBP و متن ساده است؛ نوع واقعی محتوا در سرور بررسی می‌شود.
 
 در اجرای Docker، migration و seed به‌صورت خودکار توسط سرویس `migrate` انجام می‌شوند. برای اجرای دستی:
 
@@ -167,16 +173,16 @@ npm run db:seed
 ## ساختار
 
 ```
-src/app          مسیرها، layout، route handlerها (شامل /admin/users و /tickets)
-src/actions      Server Actionها
-src/components   کامپوننت‌های UI، layout و فرم‌های تیکت
+src/app          مسیرها، layout، route handlerها (شامل /admin/users، /tickets و API پیوست‌ها)
+src/actions      Server Actionها (از جمله ایجاد پاسخ عمومی و یادداشت داخلی)
+src/components   کامپوننت‌های UI، layout، فرم‌های تیکت و مکالمه
 src/i18n         واژه‌نامه‌ها، locale و جهت متن
-src/lib          زیرساخت مشترک (env، auth، RBAC، tickets، services، repositories، validation)
+src/lib          زیرساخت مشترک (env، auth، RBAC، tickets، messages، attachments، services، repositories، validation)
 scripts          اسکریپت یک‌باره‌ی ساخت اولین مدیر
 prisma           schema، migrationها و seed
 docs             مستندات معماری و تصمیم‌ها
-Dockerfile       build چندمرحله‌ای تولیدی
-docker-compose.yml  سرویس‌های db، migrate و app
+Dockerfile       build چندمرحله‌ای تولیدی با پوشه private uploads برای کاربر non-root
+docker-compose.yml  سرویس‌های db، migrate و app به‌همراه volumeهای pgdata و uploads
 ```
 
 جزئیات در [`docs/architecture.md`](docs/architecture.md).
@@ -200,7 +206,7 @@ docker-compose.yml  سرویس‌های db، migrate و app
 4. احراز هویت (Auth.js v4 + OTP) ✅
 5. RBAC و مدیریت کاربران ✅
 6. هسته تیکت ✅
-7. مکالمه و پیوست
+7. مکالمه و پیوست ✅
 8. داشبوردها
 9. اعلان‌ها و Audit Log
 10. تنظیمات مدیر

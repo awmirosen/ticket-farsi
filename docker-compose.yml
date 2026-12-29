@@ -49,9 +49,14 @@ services:
     image: ticketfarsi-app:local
     restart: unless-stopped
     init: true
-    environment: *app-environment
+    environment:
+      <<: *app-environment
+      # Private attachment volume mounted only inside the app container.
+      ATTACHMENT_STORAGE_DIR: /var/lib/ticketfarsi/uploads
     ports:
       - "${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads:/var/lib/ticketfarsi/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -60,3 +65,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

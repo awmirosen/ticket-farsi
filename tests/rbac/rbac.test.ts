@@ -151,10 +151,16 @@ after(async () => {
 test("permission catalog is explicit and roles only receive granted permissions", () => {
   assert.deepEqual([...ALL_PERMISSIONS].sort(), Object.values(PERMISSIONS).sort());
   assert.deepEqual([...ROLE_PERMISSIONS.USER].sort(), [
+    PERMISSIONS.MESSAGES_CREATE_PUBLIC,
+    PERMISSIONS.MESSAGES_READ_PUBLIC,
     PERMISSIONS.TICKETS_CREATE,
     PERMISSIONS.TICKETS_READ_OWN,
   ]);
   assert.deepEqual([...ROLE_PERMISSIONS.SUPPORT_AGENT].sort(), [
+    PERMISSIONS.MESSAGES_CREATE_INTERNAL,
+    PERMISSIONS.MESSAGES_CREATE_PUBLIC,
+    PERMISSIONS.MESSAGES_READ_INTERNAL,
+    PERMISSIONS.MESSAGES_READ_PUBLIC,
     PERMISSIONS.TICKETS_ASSIGN,
     PERMISSIONS.TICKETS_CHANGE_CATEGORY,
     PERMISSIONS.TICKETS_CHANGE_PRIORITY,
@@ -173,6 +179,10 @@ test("permission catalog is explicit and roles only receive granted permissions"
   assert.equal(can("USER", PERMISSIONS.TICKETS_READ_OWN), true);
   assert.equal(can("USER", PERMISSIONS.TICKETS_READ_ALL), false);
   assert.equal(can("USER", PERMISSIONS.TICKETS_ASSIGN), false);
+  assert.equal(can("USER", PERMISSIONS.MESSAGES_READ_PUBLIC), true);
+  assert.equal(can("USER", PERMISSIONS.MESSAGES_CREATE_PUBLIC), true);
+  assert.equal(can("USER", PERMISSIONS.MESSAGES_READ_INTERNAL), false);
+  assert.equal(can("USER", PERMISSIONS.MESSAGES_CREATE_INTERNAL), false);
   assert.equal(can("USER", PERMISSIONS.USERS_READ), false);
 
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_CREATE), true);
@@ -182,6 +192,10 @@ test("permission catalog is explicit and roles only receive granted permissions"
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_CHANGE_STATUS), true);
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_CHANGE_PRIORITY), true);
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_CHANGE_CATEGORY), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.MESSAGES_READ_PUBLIC), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.MESSAGES_CREATE_PUBLIC), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.MESSAGES_READ_INTERNAL), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.MESSAGES_CREATE_INTERNAL), true);
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.USERS_READ), false);
 
   assert.equal(can("ADMIN", "*" as Permission), false);

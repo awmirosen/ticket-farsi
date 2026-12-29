@@ -1,6 +1,6 @@
 # دیتابیس TICKETFARSI
 
-نسخه ۴ — پس از فاز ۶ (هسته تیکت).
+نسخه ۵ — پس از فاز ۷ (مکالمه و پیوست).
 
 ## ۱. نمای کلی
 
@@ -9,6 +9,7 @@
 - هیچ PostgreSQL بومی روی ویندوز نصب نمی‌شود؛ دیتابیس فقط در کانتینر اجرا می‌شود.
 - اپلیکیشن داخل شبکه Docker از hostname `db` و پورت `5432` به دیتابیس وصل می‌شود؛ `localhost` فقط برای ابزارهای میزبان استفاده می‌شود.
 - داده در volume نام‌دار `ticketfarsi_pgdata` ماندگار است.
+- بایت‌های خام فایل‌های پیوست در دیتابیس ذخیره نمی‌شوند؛ فقط متادیتای آن‌ها در `TicketAttachment` است و فایل‌ها در volume خصوصی `ticketfarsi_uploads` (پیش‌فرض محلی `./uploads`) نگهداری می‌شوند. این دو باید هماهنگ پشتیبان‌گیری و بازیابی شوند.
 
 ## ۲. پیش‌نیاز
 
@@ -51,7 +52,7 @@ docker compose logs migrate
 | `npm run db:seed`                     | اجرای `prisma/seed.ts`                        |
 | `npm run db:studio`                   | Prisma Studio                                 |
 
-توقف: `docker compose stop` یا `docker compose down`. حذف کامل داده: `docker compose down -v` — فقط با اجازه صریح و پشتیبان.
+توقف: `docker compose stop` یا `docker compose down`. حذف کامل داده: `docker compose down -v` — هر دو volume دیتابیس و پیوست‌ها را پاک می‌کند؛ فقط با اجازه صریح و پشتیبان هماهنگ.
 
 ## ۴. تنظیمات Prisma 7
 
@@ -73,8 +74,8 @@ Prisma 7 فایل `.env` را خودکار نمی‌خواند؛ `prisma.config.
 | `TicketCategory` / `TicketCategoryTranslation` | دسته‌بندی دوزبانه، مستقل از زبان در کلید                                                                                                                   |
 | `TicketNumberCounter`                          | شمارنده اتمیک شماره تیکت برای هر سال میلادی در `Asia/Tehran`؛ سقف `999999`                                                                                 |
 | `Ticket`                                       | شماره یکتا، وضعیت، اولویت، سازنده، کارشناس، زمان‌ها                                                                                                        |
-| `TicketMessage`                                | پیام عمومی یا یادداشت داخلی (`MessageType`)؛ فاز ۶ از آن استفاده نمی‌کند                                                                                   |
-| `TicketAttachment`                             | همیشه به یک `TicketMessage` تعلق دارد؛ فایل خام خارج از DB؛ فاز ۶ از آن استفاده نمی‌کند                                                                    |
+| `TicketMessage`                                | پیام عمومی یا یادداشت داخلی (`MessageType`)؛ در فاز ۷ ساخته و با ترتیب `createdAt, id` خوانده می‌شود                                                       |
+| `TicketAttachment`                             | متادیتای پیوست متصل به یک `TicketMessage` (نام نمایشی پاک‌سازی‌شده، `mimeType`، `size`، `storedName` مات)؛ بایت خام در `ATTACHMENT_STORAGE_DIR` خصوصی است  |
 | `TicketHistory`                                | تاریخچه append-only تغییرات تیکت؛ حذف تیکت تا وقتی history دارد ممنوع است                                                                                  |
 | `Notification`                                 | اعلان درون‌برنامه‌ای با وضعیت خوانده‌شده                                                                                                                   |
 | `AuditLog`                                     | تغییر نقش و فعال/غیر‌فعال‌سازی کاربر با actor، action، entity و metadata قبل/بعد؛ بدون رمز یا هش                                                           |
@@ -104,7 +105,7 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 - `RateLimitCounter.count >= 0`
 - `TicketAttachment.size > 0`
 
-سقف حجم فایل و نوع MIME در لایه اپلیکیشن (فاز ۷) اعمال می‌شود، نه به‌صورت عدد ثابت در DB.
+سقف حجم فایل (۱۰ مگابایت) و تعداد پیوست هر پیام (۵) و نوع MIME/امضای محتوا در لایه اپلیکیشن فاز ۷ اعمال می‌شود، نه به‌صورت عدد ثابت در DB.
 
 ## ۶. Migration
 
@@ -116,6 +117,7 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 - migrationهای موجود در محیط داکر روی دیتابیس PostgreSQL اعمال شده‌اند؛ migration فاز ۶ باید با `prisma migrate deploy` اعمال شود.
 - در Docker، `prisma migrate deploy` از طریق سرویس `migrate` و پیش از شروع `app` اجرا می‌شود.
 - فاز ۵ هیچ migration جدیدی ندارد: جدول `AuditLog`، `User.role` و `User.isActive` از فاز ۲ وجود دارند. RBAC در کد پیاده‌سازی شده و به جدول Permission/RolePermission نیاز ندارد.
+- فاز ۷ نیز هیچ migration جدیدی ندارد: جدول‌های `TicketMessage`/`TicketAttachment`، enum `MessageType` و CHECK `TicketAttachment.size > 0` از migrationهای قبلی موجودند و فقط پوشه خصوصی پیوست‌ها و لایه اپلیکیشن اضافه شده‌اند.
 
 ## ۷. Seed
 
@@ -135,7 +137,8 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 ## ۹. محدودیت‌های فعلی
 
 - PostgreSQL فقط از طریق شبکه Docker و loopback میزبان در دسترس است؛ اتصال مستقیم از اینترنت وجود ندارد.
-- منطق auth، RBAC، مدیریت کاربران و هسته تیکت اکنون از `User`، `AuditLog`، `Ticket` و `TicketHistory` استفاده می‌کند. `TicketMessage` و `TicketAttachment` همچنان فقط ساختار داده دارند.
-- `AuditLog` فقط برای تغییر نقش و وضعیت کاربر نوشته می‌شود؛ UI یا مدیریت Audit Log وجود ندارد. فاز ۶ هیچ Audit Log نمی‌نویسد.
-- فاز ۶ هیچ `TicketMessage`، `TicketAttachment` یا `Notification` نمی‌نویسد.
-- backup خودکار در Compose تعریف نشده است؛ پشتیبان‌گیری دستی در راهنمای کاربر توضیح داده شده است.
+- منطق auth، RBAC، مدیریت کاربران، هسته تیکت، مکالمه و پیوست اکنون از `User`، `AuditLog`، `Ticket`، `TicketHistory`، `TicketMessage` و `TicketAttachment` استفاده می‌کند.
+- `TicketAttachment` فقط متادیتا نگه می‌دارد؛ بایت‌ها در volume خصوصی خارج از دیتابیس‌اند و حذف رکورد/تیکت به‌تنهایی فایل فیزیکی را پاک نمی‌کند. فاز ۷ فایل‌های ناقص ناشی از خطای ذخیره/DB را در همان درخواست پاک می‌کند، اما سیاست حذف/پیرایش دائمی تیکت و پیوست هنوز پیاده‌سازی نشده است.
+- `AuditLog` فقط برای تغییر نقش و وضعیت کاربر نوشته می‌شود؛ UI یا مدیریت Audit Log وجود ندارد. فازهای ۶ و ۷ هیچ Audit Log جدیدی نمی‌نویسند.
+- جدول `Notification` هنوز توسط هیچ جریانی نوشته نمی‌شود؛ فاز ۷ برای پیام یا پیوست اعلان نمی‌سازد.
+- backup خودکار در Compose تعریف نشده است؛ پشتیبان‌گیری دستی دیتابیس و volume پیوست‌ها در راهنمای کاربر توضیح داده شده است.

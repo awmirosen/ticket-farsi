@@ -15,6 +15,7 @@ npm-debug.log*
 *.tsbuildinfo
 tsconfig.tsbuildinfo
 .DS_Store
+uploads
 docs
 tests
 README.md

@@ -22,10 +22,11 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "admin:create": "node --import tsx scripts/create-admin.ts",
-    "test": "node --import tsx scripts/run-tests.ts tests/auth/auth.test.ts tests/rbac/rbac.test.ts tests/tickets/tickets.test.ts",
+    "test": "node --import tsx scripts/run-tests.ts tests/auth/auth.test.ts tests/rbac/rbac.test.ts tests/tickets/tickets.test.ts tests/messages/messages.test.ts",
     "test:auth": "node --import tsx scripts/run-tests.ts tests/auth/auth.test.ts",
     "test:rbac": "node --import tsx scripts/run-tests.ts tests/rbac/rbac.test.ts",
-    "test:tickets": "node --import tsx scripts/run-tests.ts tests/tickets/tickets.test.ts"
+    "test:tickets": "node --import tsx scripts/run-tests.ts tests/tickets/tickets.test.ts",
+    "test:messages": "node --import tsx scripts/run-tests.ts tests/messages/messages.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
