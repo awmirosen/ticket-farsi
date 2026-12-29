@@ -1,6 +1,6 @@
 # معماری TICKETFARSI
 
-نسخه ۳ — پایان فاز ۵.
+نسخه ۴ — پایان فاز ۶.
 
 ## ۱. نمای کلی
 
@@ -114,3 +114,15 @@ src/
 - **Audit Log**: هر تغییر نقش یا وضعیت در تراکنش خودش ثبت می‌شود و همراه با همان تغییر یک رکورد `AuditLog` با actor، action، entity و metadata قبل/بعد می‌سازد. رمز، هش، OTP و توکن ثبت نمی‌شود.
 - **Bootstrap**: `scripts/create-admin.ts` تنها راه ساخت اولین مدیر است. Docker، migration و seed هیچ کاربر `ADMIN` نمی‌سازند. اسکریپت اعتبارنامه را از `ADMIN_NAME`/`ADMIN_EMAIL`/`ADMIN_PASSWORD` می‌گیرد، از همان `hashPassword` استفاده می‌کند و در صورت وجود حساب متوقف می‌شود.
 - **بدون migration**: مدل‌ها و `AuditLog` از فاز ۲ وجود دارند؛ فاز ۵ فقط از آن‌ها استفاده می‌کند و migration جدیدی ندارد.
+
+## ۱۰. هسته تیکت (فاز ۶)
+
+- **دامنه**: یک سازمان واحد، بدون multi-tenant. نقش‌ها همان `USER`، `SUPPORT_AGENT` و `ADMIN` هستند و چند مدیر مجاز است.
+- **مجوزهای صریح**: `tickets.create`، `tickets.readOwn`، `tickets.readAll`، `tickets.assign`، `tickets.changeStatus`، `tickets.changePriority` و `tickets.changeCategory` به `PERMISSIONS` اضافه شده‌اند. `USER` فقط ایجاد و خواندن تیکت‌های خودش را دارد؛ `SUPPORT_AGENT` تیکت‌ها را می‌خواند و مدیریت می‌کند؛ `ADMIN` همه مجوزها را دارد. هیچ wildcard وجود ندارد.
+- **شماره اتمیک**: جدول `TicketNumberCounter` برای هر سال میلادی در `Asia/Tehran` یک شمارنده دارد. تخصیص با `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` داخل همان تراکنش ایجاد تیکت انجام می‌شود و از `999999` فراتر نمی‌رود. migration جدید شمارنده سال‌های موجود را از بالاترین شماره معتبر `TF-YYYY-NNNNNN` پر می‌کند و شماره‌های قدیمی را تغییر نمی‌دهد.
+- **ایجاد تیکت**: فقط `title`، `description` و `categoryId` از فرم پذیرفته می‌شوند. `creatorId` از viewer دیتابیسی، `number` از شمارنده، و `status`/`priority`/`assigneeId` از مقادیر اولیه سمت سرور می‌آیند. دسته‌بندی باید فعال باشد.
+- **خواندن**: فهرست و جزئیات برای `USER` به `creatorId` خودش محدود می‌شود. سرویس‌های خواندن نقش و وضعیت actor را دوباره از PostgreSQL می‌خوانند و به viewer قدیمی یا جعلی اعتماد نمی‌کنند. دسترسی به تیکت دیگران عمداً `NOT_FOUND`/۴۰۴ می‌دهد تا enumeration ممکن نباشد.
+- **مدیریت**: انتقال وضعیت طبق جدول ثابت `TICKET_STATUS_TRANSITIONS`؛ `resolvedAt` و `closedAt` چرخه جاری را توصیف می‌کنند: `RESOLVED` زمان حل را تنظیم می‌کند، `RESOLVED -> CLOSED` آن را حفظ و زمان بستن را تنظیم می‌کند، ترک `RESOLVED` به سمت کار در حال انجام زمان حل را پاک می‌کند و `CLOSED -> OPEN` هر دو زمان را برای چرخه جدید پاک می‌کند. تاریخچه حذف نمی‌شود و حل مجدد رویداد و زمان جدید ثبت می‌کند. واگذاری فقط به `SUPPORT_AGENT` فعال مجاز است، قابل پاک‌شدن است و وضعیت را تغییر نمی‌دهد. تغییر اولویت و دسته‌بندی نیز فقط با دسته فعال انجام می‌شود. عملیات no-op تاریخچه نمی‌سازد.
+- **تاریخچه**: فقط `TicketHistory` با کاتالوگ پایدار `TICKET_CREATED`، `TICKET_ASSIGNED`، `TICKET_STATUS_CHANGED`، `TICKET_PRIORITY_CHANGED` و `TICKET_CATEGORY_CHANGED` نوشته می‌شود. تاریخچه append-only است و در همان تراکنش mutation ثبت می‌شود. هیچ `TicketMessage`، `TicketAttachment`، `Notification` یا `AuditLog` در فاز ۶ نوشته نمی‌شود.
+- **تراکنش**: helper مشترک `src/lib/db/transactions.ts` تراکنش `Serializable` را با retry خطای serialization اجرا می‌کند. سرویس تیکت قبل از هر mutation نقش و وضعیت actor را دوباره از PostgreSQL می‌خواند.
+- **UI**: مسیرهای `/tickets`، `/tickets/new` و `/tickets/[id]` با Server Component، Server Action، `useActionState`، فیلتر وضعیت/اولویت/دسته و تاریخچه دوزبانه. ناوبری «تیکت‌ها» فقط برای کاربری نمایش داده می‌شود که مجوز خواندن تیکت خودش یا همه تیکت‌ها را دارد.

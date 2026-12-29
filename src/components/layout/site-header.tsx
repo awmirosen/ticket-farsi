@@ -32,6 +32,16 @@ export async function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
         </Link>
 
         <div className="flex items-center gap-2">
+          {viewer &&
+          (can(viewer.role, PERMISSIONS.TICKETS_READ_OWN) ||
+            can(viewer.role, PERMISSIONS.TICKETS_READ_ALL)) ? (
+            <Link
+              href="/tickets"
+              className="rounded-full px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              {dictionary.tickets.nav.tickets}
+            </Link>
+          ) : null}
           {viewer && can(viewer.role, PERMISSIONS.USERS_READ) ? (
             <Link
               href="/admin/users"

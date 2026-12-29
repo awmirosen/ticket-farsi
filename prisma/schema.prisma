@@ -133,6 +133,14 @@ model TicketCategory {
   @@index([isActive, sortOrder])
 }
 
+/// Per-year ticket number allocator. The year is the Gregorian year in Asia/Tehran.
+/// Allocation runs inside the ticket creation transaction and rejects values above 999999.
+model TicketNumberCounter {
+  year       Int      @id
+  lastNumber Int      @default(0)
+  updatedAt  DateTime @updatedAt
+}
+
 model TicketCategoryTranslation {
   id         String @id @default(cuid())
   categoryId String

@@ -2,7 +2,7 @@
 
 سامانه مدیریت تیکت و پشتیبانی دوزبانه (فارسی / انگلیسی).
 
-> وضعیت: **فاز ۵ — RBAC و مدیریت کاربران**، همراه با **داکر‌سازی کامل (Docker Compose)**. مدیریت تیکت در فازهای بعدی اضافه می‌شود.
+> وضعیت: **فاز ۶ — هسته تیکت** (ایجاد، فهرست، جزئیات، واگذاری، وضعیت، اولویت، دسته‌بندی و تاریخچه)، همراه با **فاز ۵ (RBAC و مدیریت کاربران)** و **داکر‌سازی کامل (Docker Compose)**. مکالمه، پیوست، اعلان و Audit Log UI در فازهای بعدی اضافه می‌شوند.
 
 ## مستندات
 
@@ -34,6 +34,7 @@ docker compose ps
 
 - برنامه: <http://localhost:3000>
 - صفحه ورود: <http://localhost:3000/login>
+- تیکت‌ها: <http://localhost:3000/tickets>
 - بررسی سلامت: <http://localhost:3000/api/health>
 
 در اولین اجرا، سرویس یک‌باره‌ی `migrate` پس از healthy شدن PostgreSQL، migrationها را اعمال و seed را اجرا می‌کند و تنها پس از موفقیت آن، سرویس `app` شروع می‌شود. داده‌های PostgreSQL در volume نام‌دار `ticketfarsi_pgdata` باقی می‌مانند.
@@ -99,9 +100,10 @@ npm run dev
 | `npm run typecheck`    | بررسی TypeScript بدون تولید خروجی |
 | `npm run format`       | فرمت با Prettier                  |
 | `npm run format:check` | بررسی فرمت                        |
-| `npm run test`         | تست‌های احراز هویت و RBAC         |
+| `npm run test`         | تست‌های احراز هویت، RBAC و تیکت   |
 | `npm run test:auth`    | تست‌های احراز هویت و OTP          |
 | `npm run test:rbac`    | تست‌های RBAC و مدیریت کاربران     |
+| `npm run test:tickets` | تست‌های هسته تیکت                 |
 | `npm run admin:create` | ساخت اولین مدیر با اعتبارنامه     |
 
 ## متغیرهای محیطی
@@ -121,7 +123,7 @@ npm run dev
 | `NEXT_PUBLIC_APP_URL` | خیر          | آدرس پایه برنامه، پیش‌فرض `http://localhost:3000`  |
 
 برای تولید هر secret: `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"`.
-ارسال OTP (SMTP/SMS) در فاز ۵ پیکربندی نشده است؛ شروع جریان OTP با پاسخ `503` بسته می‌شود و کد خام هرگز log نمی‌شود.
+ارسال OTP (SMTP/SMS) هنوز پیکربندی نشده است؛ شروع جریان OTP با پاسخ `503` بسته می‌شود و کد خام هرگز log نمی‌شود.
 
 `ADMIN_NAME`، `ADMIN_EMAIL` و `ADMIN_PASSWORD` فقط برای اجرای یک‌باره‌ی `admin:create` هستند و بخشی از پیکربندی دائمی برنامه نیستند. آن‌ها را در `.env` ذخیره نکنید.
 
@@ -165,11 +167,11 @@ npm run db:seed
 ## ساختار
 
 ```
-src/app          مسیرها، layout، route handlerها (شامل /admin/users)
+src/app          مسیرها، layout، route handlerها (شامل /admin/users و /tickets)
 src/actions      Server Actionها
-src/components   کامپوننت‌های UI و layout
+src/components   کامپوننت‌های UI، layout و فرم‌های تیکت
 src/i18n         واژه‌نامه‌ها، locale و جهت متن
-src/lib          زیرساخت مشترک (env، auth، RBAC، services، repositories، validation)
+src/lib          زیرساخت مشترک (env، auth، RBAC، tickets، services، repositories، validation)
 scripts          اسکریپت یک‌باره‌ی ساخت اولین مدیر
 prisma           schema، migrationها و seed
 docs             مستندات معماری و تصمیم‌ها
@@ -197,7 +199,7 @@ docker-compose.yml  سرویس‌های db، migrate و app
 3. دوزبانگی، RTL/LTR، تم ✅
 4. احراز هویت (Auth.js v4 + OTP) ✅
 5. RBAC و مدیریت کاربران ✅
-6. هسته تیکت
+6. هسته تیکت ✅
 7. مکالمه و پیوست
 8. داشبوردها
 9. اعلان‌ها و Audit Log

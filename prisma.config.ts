@@ -4,7 +4,8 @@ import { defineConfig } from "prisma/config";
 
 // Prisma ORM 7 does not load .env files automatically. Node's built-in loader is used
 // so the CLI reads the same files as the application (without adding dotenv).
-// .env.local wins over .env.
+// process.loadEnvFile does not overwrite existing variables, so pre-set env vars
+// win and .env (loaded first) wins over .env.local for duplicate keys.
 for (const file of [".env", ".env.local"]) {
   if (existsSync(file)) {
     process.loadEnvFile(file);

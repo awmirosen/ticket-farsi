@@ -17,6 +17,9 @@ import {
   OtpRateLimitError,
   verifyOtp,
 } from "@/lib/otp/service";
+import { assertIsolatedTestDatabase } from "../support/test-database";
+
+assertIsolatedTestDatabase();
 
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const email = `phase4-user-${suffix}@example.invalid`;

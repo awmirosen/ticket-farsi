@@ -1,6 +1,6 @@
 # دیتابیس TICKETFARSI
 
-نسخه ۳ — پس از فاز ۵ (RBAC و مدیریت کاربران).
+نسخه ۴ — پس از فاز ۶ (هسته تیکت).
 
 ## ۱. نمای کلی
 
@@ -55,7 +55,7 @@ docker compose logs migrate
 
 ## ۴. تنظیمات Prisma 7
 
-Prisma 7 فایل `.env` را خودکار نمی‌خواند؛ `prisma.config.ts` با `process.loadEnvFile` فایل‌های `.env` و `.env.local` را بارگذاری می‌کند (`.env.local` اولویت دارد).
+Prisma 7 فایل `.env` را خودکار نمی‌خواند؛ `prisma.config.ts` با `process.loadEnvFile` ابتدا `.env` و سپس `.env.local` را بارگذاری می‌کند. چون `process.loadEnvFile` متغیرهای از قبل تعیین‌شده را بازنویسی نمی‌کند، متغیرهای محیطی از پیش تنظیم‌شده بر هر دو فایل اولویت دارند و در صورت تکراری بودن یک کلید، مقدار `.env` بر `.env.local` اولویت دارد.
 
 - `datasource` در `schema.prisma` فقط `provider` دارد؛ URL در `prisma.config.ts` تعریف می‌شود.
 - generator جدید `prisma-client` کد TypeScript را در `src/generated/prisma` می‌سازد (gitignored).
@@ -71,10 +71,11 @@ Prisma 7 فایل `.env` را خودکار نمی‌خواند؛ `prisma.config.
 | `OtpCode`                                      | کد OTP هش‌شده با کانال EMAIL/SMS؛ جست‌وجو با `(identifier, channel, purpose, createdAt)`                                                                   |
 | `RateLimitCounter`                             | شمارنده rate limit مبتنی بر پنجره زمانی                                                                                                                    |
 | `TicketCategory` / `TicketCategoryTranslation` | دسته‌بندی دوزبانه، مستقل از زبان در کلید                                                                                                                   |
+| `TicketNumberCounter`                          | شمارنده اتمیک شماره تیکت برای هر سال میلادی در `Asia/Tehran`؛ سقف `999999`                                                                                 |
 | `Ticket`                                       | شماره یکتا، وضعیت، اولویت، سازنده، کارشناس، زمان‌ها                                                                                                        |
-| `TicketMessage`                                | پیام عمومی یا یادداشت داخلی (`MessageType`)                                                                                                                |
-| `TicketAttachment`                             | همیشه به یک `TicketMessage` تعلق دارد؛ فایل خام خارج از DB                                                                                                 |
-| `TicketHistory`                                | تاریخچه تغییرات؛ حذف تیکت تا وقتی history دارد ممنوع است                                                                                                   |
+| `TicketMessage`                                | پیام عمومی یا یادداشت داخلی (`MessageType`)؛ فاز ۶ از آن استفاده نمی‌کند                                                                                   |
+| `TicketAttachment`                             | همیشه به یک `TicketMessage` تعلق دارد؛ فایل خام خارج از DB؛ فاز ۶ از آن استفاده نمی‌کند                                                                    |
+| `TicketHistory`                                | تاریخچه append-only تغییرات تیکت؛ حذف تیکت تا وقتی history دارد ممنوع است                                                                                  |
 | `Notification`                                 | اعلان درون‌برنامه‌ای با وضعیت خوانده‌شده                                                                                                                   |
 | `AuditLog`                                     | تغییر نقش و فعال/غیر‌فعال‌سازی کاربر با actor، action، entity و metadata قبل/بعد؛ بدون رمز یا هش                                                           |
 | `SystemSetting`                                | تنظیمات کلید/مقدار JSON                                                                                                                                    |
@@ -109,9 +110,10 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 
 - `20261203143513_init`: اولین migration، تولید‌شده با `prisma migrate diff --from-empty --to-schema`. شامل enumها، ۱۴ جدول، indexها و foreign keyها.
 - `20261203152000_review_fixes`: `User.phone`، بازسازی `TicketAttachment`، `Restrict` برای `TicketHistory`، index جدید OTP و CHECK constraintها.
+- `20261205120000_phase6_ticket_core`: افزودن جدول `TicketNumberCounter` با CHECKهای `lastNumber >= 0` و `lastNumber <= 999999`، و backfill شمارنده سال‌ها از شماره‌های معتبر موجود. شماره‌های قدیمی تغییر نمی‌کنند.
 - `migration_lock.toml` provider را `postgresql` نگه می‌دارد.
 - migration دستی ویرایش نمی‌شود؛ تغییر schema → migration جدید.
-- هر دو migration در محیط داکر روی دیتابیس PostgreSQL اعمال شده‌اند.
+- migrationهای موجود در محیط داکر روی دیتابیس PostgreSQL اعمال شده‌اند؛ migration فاز ۶ باید با `prisma migrate deploy` اعمال شود.
 - در Docker، `prisma migrate deploy` از طریق سرویس `migrate` و پیش از شروع `app` اجرا می‌شود.
 - فاز ۵ هیچ migration جدیدی ندارد: جدول `AuditLog`، `User.role` و `User.isActive` از فاز ۲ وجود دارند. RBAC در کد پیاده‌سازی شده و به جدول Permission/RolePermission نیاز ندارد.
 
@@ -123,11 +125,17 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 
 ## ۸. شماره تیکت
 
-`Ticket.number` یکتا و متنی است (`TF-2026-000123`). تولید اتمیک آن در فاز ۶ با sequence/شمارنده دیتابیس انجام می‌شود؛ در فاز ۲ فقط ستون و unique constraint وجود دارد.
+`Ticket.number` یکتا و متنی است و قالب `TF-YYYY-NNNNNN` دارد. `YYYY` سال میلادی در `Asia/Tehran` و `NNNNNN` شماره شش‌رقمی است.
+
+- تخصیص در `TicketNumberCounter` و داخل همان تراکنش ایجاد تیکت انجام می‌شود: `INSERT ... ON CONFLICT ("year") DO UPDATE ... RETURNING`.
+- شمارنده هر سال از ۱ شروع می‌شود و در `999999` متوقف می‌شود؛ درخواست بعدی با خطای `TICKET_NUMBER_EXHAUSTED` رد می‌شود.
+- CHECK دیتابیس نیز `lastNumber` را بین ۰ و ۹۹۹۹۹۹ نگه می‌دارد.
+- migration فاز ۶ برای هر سالی که شماره معتبر `TF-YYYY-NNNNNN` دارد، شمارنده را روی بالاترین شماره موجود تنظیم می‌کند. شماره‌های غیر‌معتبر یا با قالب دیگر دست‌نخورده می‌مانند و چون قالب شماره جدید همیشه `TF-YYYY-NNNNNN` است، با آن‌ها تصادم نمی‌کند.
 
 ## ۹. محدودیت‌های فعلی
 
 - PostgreSQL فقط از طریق شبکه Docker و loopback میزبان در دسترس است؛ اتصال مستقیم از اینترنت وجود ندارد.
-- منطق auth، RBAC و مدیریت کاربران اکنون از `User` و `AuditLog` استفاده می‌کند؛ جدول‌های تیکت و پیام همچنان فقط ساختار داده دارند.
-- `AuditLog` در فاز ۵ فقط برای تغییر نقش و وضعیت کاربر نوشته می‌شود؛ UI یا مدیریت Audit Log در این فاز وجود ندارد.
+- منطق auth، RBAC، مدیریت کاربران و هسته تیکت اکنون از `User`، `AuditLog`، `Ticket` و `TicketHistory` استفاده می‌کند. `TicketMessage` و `TicketAttachment` همچنان فقط ساختار داده دارند.
+- `AuditLog` فقط برای تغییر نقش و وضعیت کاربر نوشته می‌شود؛ UI یا مدیریت Audit Log وجود ندارد. فاز ۶ هیچ Audit Log نمی‌نویسد.
+- فاز ۶ هیچ `TicketMessage`، `TicketAttachment` یا `Notification` نمی‌نویسد.
 - backup خودکار در Compose تعریف نشده است؛ پشتیبان‌گیری دستی در راهنمای کاربر توضیح داده شده است.

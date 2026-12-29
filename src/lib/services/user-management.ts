@@ -8,6 +8,11 @@ import {
 import { can, PERMISSIONS, type Permission } from "@/lib/auth/permissions";
 import type { Viewer } from "@/lib/auth/viewer";
 import { prisma } from "@/lib/db";
+import {
+  TransactionConflictError,
+  isTransactionWriteConflict,
+  runSerializableTransaction,
+} from "@/lib/db/transactions";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, createAuditLog } from "@/lib/repositories/audit-log";
 import {
   countActiveAdmins,
@@ -22,8 +27,6 @@ import {
   type UserDbClient,
 } from "@/lib/repositories/admin-users";
 import type { AdminErrorCode } from "@/lib/validation/admin-users";
-
-const MAX_SERIALIZABLE_ATTEMPTS = 3;
 
 export class UserManagementError extends Error {
   readonly code: AdminErrorCode;
@@ -64,55 +67,21 @@ function isKnownPrismaError(
 }
 
 /**
- * Prisma 7's PostgreSQL driver adapter reports serialization failures as
- * DriverAdapterError with kind TransactionWriteConflict (SQLSTATE 40001),
- * not as the classic P2034 error. Both shapes must be retried.
+ * Preserves the service-level error contract while using the shared retry
+ * helper. Callers of user management still receive a UserManagementError.
  */
-function isTransactionWriteConflict(error: unknown): boolean {
-  if (isKnownPrismaError(error, "P2034")) {
-    return true;
-  }
-
-  if (typeof error !== "object" || error === null) {
-    return false;
-  }
-
-  const cause = (error as { cause?: unknown }).cause;
-  if (typeof cause !== "object" || cause === null) {
-    return false;
-  }
-
-  const { kind, originalCode } = cause as { kind?: unknown; originalCode?: unknown };
-  return kind === "TransactionWriteConflict" || originalCode === "40001";
-}
-
-async function runSerializableTransaction<T>(
+async function runUserManagementTransaction<T>(
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
-  for (let attempt = 0; attempt < MAX_SERIALIZABLE_ATTEMPTS; attempt += 1) {
-    try {
-      // Admin mutations are short, but they may queue behind another serializable
-      // transaction. A wider window than Prisma's 2s/5s defaults avoids turning
-      // ordinary contention into a spurious P2028 failure.
-      return await prisma.$transaction(operation, {
-        isolationLevel: "Serializable",
-        maxWait: 5_000,
-        timeout: 10_000,
-      });
-    } catch (error) {
-      if (isTransactionWriteConflict(error)) {
-        if (attempt < MAX_SERIALIZABLE_ATTEMPTS - 1) {
-          continue;
-        }
-
-        throw new UserManagementError("CONFLICT");
-      }
-
-      throw error;
+  try {
+    return await runSerializableTransaction(operation);
+  } catch (error) {
+    if (error instanceof TransactionConflictError) {
+      throw new UserManagementError("CONFLICT");
     }
-  }
 
-  throw new UserManagementError("CONFLICT");
+    throw error;
+  }
 }
 
 /**
@@ -287,7 +256,7 @@ export async function changeUserRole(
     throw new UserManagementError("SELF_ROLE_CHANGE");
   }
 
-  return runSerializableTransaction(async (tx) => {
+  return runUserManagementTransaction(async (tx) => {
     await assertActorPermission(tx, actor.id, PERMISSIONS.USERS_CHANGE_ROLE);
 
     const target = await findAdminUserByIdWithClient(tx, userId);
@@ -335,7 +304,7 @@ export async function setUserActive(
     throw new UserManagementError("SELF_DEACTIVATION");
   }
 
-  return runSerializableTransaction(async (tx) => {
+  return runUserManagementTransaction(async (tx) => {
     await assertActorPermission(tx, actor.id, permission);
 
     const target = await findAdminUserByIdWithClient(tx, userId);

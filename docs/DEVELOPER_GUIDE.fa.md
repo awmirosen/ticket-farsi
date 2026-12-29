@@ -1,8 +1,8 @@
 # راهنمای توسعه‌دهنده TICKETFARSI
 
-نسخه مستند: پایان فاز ۵ + داکر‌سازی مستقل
+نسخه مستند: پایان فاز ۶ + داکر‌سازی مستقل
 مخاطب: توسعه‌دهندگان، اپراتورها و نگهدارندگان پروژه
-وضعیت: پایه پروژه، دیتابیس، رابط دوزبانه، احراز هویت، RBAC، مدیریت کاربران و اجرای کامل با Docker Compose پیاده‌سازی شده‌اند. قابلیت‌های تیکت هنوز پیاده‌سازی نشده‌اند. فاز ۶ شروع نشده است.
+وضعیت: پایه پروژه، دیتابیس، رابط دوزبانه، احراز هویت، RBAC، مدیریت کاربران، هسته تیکت و اجرای کامل با Docker Compose پیاده‌سازی شده‌اند. مکالمه، پیوست، اعلان و UI گزارش رویداد هنوز پیاده‌سازی نشده‌اند.
 
 این سند راهنمای فنی پروژه است. برای راهنمای کاربران و مراحل استفاده روزمره، [`USER_GUIDE.fa.md`](./USER_GUIDE.fa.md) را ببینید.
 
@@ -41,21 +41,24 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 - کاتالوگ مجوز، نقش‌ها، `can()`، `getViewer()` و guardهای سرور.
 - فهرست، جست‌وجو، فیلتر، جزئیات، ویرایش هویت، تغییر نقش و فعال/غیر‌فعال‌سازی کاربر برای مدیران.
 - محافظت از آخرین مدیر فعال و Audit Log تغییر نقش/وضعیت.
+- ایجاد تیکت با شماره اتمیک `TF-YYYY-NNNNNN`، فهرست/جزئیات و فیلتر وضعیت/اولویت/دسته.
+- تغییر وضعیت، اولویت، دسته‌بندی و واگذاری تیکت با تاریخچه append-only.
 - اسکریپت یک‌باره‌ی `admin:create` برای ساخت اولین مدیر.
-- تست‌های خودکار احراز هویت و RBAC.
+- تست‌های خودکار احراز هویت، RBAC و تیکت.
 - Dockerfile چندمرحله‌ای با اجرای non-root و image تولیدی standalone.
 - Docker Compose با سرویس‌های `db`، `migrate` و `app`، healthcheck و volume ماندگار.
 
-در پایان فاز ۵ این بخش‌ها **وجود ندارند**:
+در پایان فاز ۶ این بخش‌ها **وجود ندارند**:
 
 - ثبت‌نام و ساخت کاربر توسط مدیر.
 - بازیابی یا تغییر رمز عبور.
-- ساخت و مدیریت تیکت.
+- مکالمه، یادداشت داخلی و پیوست تیکت.
+- جست‌وجوی متنی تیکت‌ها.
 - ارسال واقعی OTP با ایمیل یا پیامک.
 - داشبورد، اعلان و UI مدیریت Audit Log.
 - نقش سفارشی یا جدول Permission دیتابیسی.
 
-جداول دیتابیس مربوط به تیکت و اعلان از فاز ۲ وجود دارند، اما کد کسب‌وکار آن‌ها هنوز نوشته نشده است. وجود جدول به معنای وجود قابلیت نیست.
+جداول `TicketMessage`، `TicketAttachment` و `Notification` از فاز ۲ وجود دارند، اما کد کسب‌وکار آن‌ها هنوز نوشته نشده است. وجود جدول به معنای وجود قابلیت نیست.
 
 ---
 
@@ -130,7 +133,7 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 │  ├─ USER_GUIDE.fa.md         راهنمای کاربر
 │  └─ DEVELOPER_GUIDE.fa.md    همین سند
 ├─ prisma/
-│  ├─ schema.prisma            ۱۴ مدل و ۷ enum
+│  ├─ schema.prisma            ۱۵ مدل و ۷ enum
 │  ├─ migrations/              migrationهای PostgreSQL
 │  └─ seed.ts                  داده اولیه دسته‌بندی‌ها
 ├─ src/
@@ -143,6 +146,10 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 │  │  ├─ admin/users/loading.tsx / error.tsx  وضعیت بارگذاری و خطای مسیر
 │  │  ├─ admin/users/[id]/page.tsx  جزئیات و ویرایش کاربر
 │  │  ├─ admin/users/[id]/loading.tsx / error.tsx
+│  │  ├─ tickets/page.tsx      فهرست و فیلتر تیکت‌ها
+│  │  ├─ tickets/new/page.tsx  ایجاد تیکت
+│  │  ├─ tickets/[id]/page.tsx جزئیات، تاریخچه و مدیریت تیکت
+│  │  ├─ tickets/loading.tsx / error.tsx
 │  │  ├─ globals.css           توکن‌های رنگ و Tailwind
 │  │  └─ api/
 │  │     ├─ health/route.ts
@@ -151,28 +158,37 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 │  │        └─ otp/request/route.ts
 │  ├─ actions/
 │  │  ├─ set-locale.ts
-│  │  └─ admin-users.ts        Server Actionهای مدیریت کاربر
+│  │  ├─ admin-users.ts        Server Actionهای مدیریت کاربر
+│  │  └─ tickets.ts            Server Actionهای ایجاد و مدیریت تیکت
 │  ├─ components/
 │  │  ├─ admin/                فرم‌های کاربر، خطای مسیر و وضعیت بارگذاری
 │  │  ├─ auth/                 فرم ورود و منوی حساب
 │  │  ├─ layout/               سربرگ، زبان، تم
+│  │  ├─ tickets/              فرم‌های تیکت و خطای مسیر
 │  │  └─ ui/button.tsx
 │  ├─ i18n/                    واژه‌نامه، خواندن locale و hook سمت کلاینت
 │  ├─ lib/
 │  │  ├─ auth/                 Auth.js، permissions، guard، viewer
+│  │  ├─ db/                   helper تراکنش Serializable
 │  │  ├─ otp/                  سرویس OTP و لایه ارسال
 │  │  ├─ repositories/         دسترسی داده
-│  │  ├─ services/             قوانین مدیریت کاربر و تراکنش
+│  │  ├─ services/             قوانین کاربر، تیکت و تراکنش
 │  │  ├─ security/             rate limit
+│  │  ├─ tickets/              شماره، وضعیت، تاریخچه و نمایش دسته‌بندی
 │  │  ├─ validation/           اسکیماهای Zod
 │  │  ├─ db.ts                 Prisma Client
 │  │  ├─ env.ts                اعتبارسنجی محیط
 │  │  └─ utils.ts
 │  ├─ generated/prisma/        کد تولید‌شده Prisma (gitignored)
 │  └─ types/next-auth.d.ts     تایپ‌های Session و JWT
-├─ scripts/create-admin.ts     ساخت یک‌باره‌ی اولین مدیر
-├─ tests/auth/auth.test.ts
-├─ tests/rbac/rbac.test.ts
+├─ scripts/
+│  ├─ create-admin.ts          ساخت یک‌باره‌ی اولین مدیر
+│  └─ run-tests.ts             اجراکننده تست با دیتابیس موقت ایزوله
+├─ tests/
+│  ├─ auth/auth.test.ts
+│  ├─ rbac/rbac.test.ts
+│  ├─ tickets/tickets.test.ts
+│  └─ support/test-database.ts محافظ ضد اجرای تست روی دیتابیس برنامه
 ├─ docker-compose.yml
 ├─ Dockerfile
 ├─ .dockerignore
@@ -404,7 +420,7 @@ docker compose down
 ### ۷.۲. Prisma 7
 
 - `prisma/schema.prisma` فقط `provider = "postgresql"` دارد؛ URL در `prisma.config.ts` تنظیم می‌شود.
-- Prisma 7 فایل `.env` را خودکار نمی‌خواند. `prisma.config.ts` با `process.loadEnvFile` فایل‌های `.env` و `.env.local` را بارگذاری می‌کند؛ `.env.local` اولویت دارد.
+- Prisma 7 فایل `.env` را خودکار نمی‌خواند. `prisma.config.ts` با `process.loadEnvFile` ابتدا `.env` و سپس `.env.local` را بارگذاری می‌کند. چون `process.loadEnvFile` متغیرهای از قبل تعیین‌شده را بازنویسی نمی‌کند، متغیرهای محیطی از پیش تنظیم‌شده بر هر دو فایل اولویت دارند و در صورت تکراری بودن یک کلید، مقدار `.env` بر `.env.local` اولویت دارد.
 - کلاینت در `src/generated/prisma` تولید می‌شود و در Git نیست.
 - `src/lib/db.ts` از `PrismaPg` استفاده می‌کند. Prisma 7 بدون driver adapter کار نمی‌کند.
 - یک نمونه `PrismaClient` در development روی `globalThis` نگه داشته می‌شود تا hot reload اتصال‌ها را تمام نکند.
@@ -422,7 +438,7 @@ npm run db:migrate -- --name <name>
 
 ### ۷.۳. مدل‌ها
 
-Schema فعلی ۱۴ مدل و ۷ enum دارد:
+Schema فعلی ۱۵ مدل و ۷ enum دارد:
 
 | مدل                         | نقش فعلی                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------- |
@@ -430,13 +446,14 @@ Schema فعلی ۱۴ مدل و ۷ enum دارد:
 | `PasswordResetToken`        | ساختار توکن بازیابی رمز؛ منطق و UI ندارد                                      |
 | `OtpCode`                   | کد هش‌شده، کانال EMAIL/SMS، انقضا، تلاش، زمان مصرف                            |
 | `RateLimitCounter`          | شمارنده پنجره زمانی برای ورود و OTP                                           |
-| `TicketCategory`            | دسته‌بندی تیکت                                                                |
+| `TicketCategory`            | دسته‌بندی تیکت؛ انتخاب و تغییر در فاز ۶، بدون CRUD                            |
 | `TicketCategoryTranslation` | نام دسته‌بندی به تفکیک زبان                                                   |
-| `Ticket`                    | ساختار تیکت؛ منطق ندارد                                                       |
-| `TicketMessage`             | پیام عمومی یا یادداشت داخلی؛ منطق ندارد                                       |
-| `TicketAttachment`          | پیوست متصل به پیام؛ آپلود ندارد                                               |
-| `TicketHistory`             | تاریخچه تغییرات؛ منطق ندارد                                                   |
-| `Notification`              | اعلان درون‌برنامه‌ای؛ منطق ندارد                                              |
+| `TicketNumberCounter`       | شمارنده اتمیک شماره تیکت برای هر سال `Asia/Tehran`؛ سقف ۹۹۹۹۹۹                |
+| `Ticket`                    | تیکت با وضعیت، اولویت، سازنده، کارشناس و زمان‌های حل/بستن                     |
+| `TicketMessage`             | پیام عمومی یا یادداشت داخلی؛ فاز ۷                                            |
+| `TicketAttachment`          | پیوست متصل به پیام؛ فاز ۷                                                     |
+| `TicketHistory`             | تاریخچه append-only ایجاد، واگذاری، وضعیت، اولویت و دسته‌بندی                 |
+| `Notification`              | اعلان درون‌برنامه‌ای؛ فاز ۹                                                   |
 | `AuditLog`                  | تغییر نقش و وضعیت کاربر با actor، action و metadata قبل/بعد                   |
 | `SystemSetting`             | تنظیمات کلید/مقدار JSON                                                       |
 | `AuthProviderSetting`       | تنظیمات provider پیامک؛ منطق ندارد                                            |
@@ -447,16 +464,19 @@ Enumها: `Role`، `TicketStatus`، `TicketPriority`، `MessageType`، `OtpChann
 
 ### ۷.۴. Migrationها
 
-دو migration وجود دارد:
+سه migration وجود دارد:
 
 1. `20261203143513_init` — ساخت enumها، ۱۴ جدول، indexها و foreign keyها.
 2. `20261203152000_review_fixes` — افزودن `User.phone`، بازسازی پیوست‌ها، `Restrict` برای تاریخچه، index OTP و CHECK constraintها.
+3. `20261205120000_phase6_ticket_core` — افزودن `TicketNumberCounter`، CHECKهای سقف شمارنده و backfill سال‌ها از شماره‌های معتبر موجود.
 
 قیدهای سطح دیتابیس:
 
 - `OtpCode.attempts >= 0`
 - `RateLimitCounter.count >= 0`
 - `TicketAttachment.size > 0`
+- `TicketNumberCounter.lastNumber >= 0`
+- `TicketNumberCounter.lastNumber <= 999999`
 
 این قیدها در SQL هستند چون Prisma نوع CHECK را مدل نمی‌کند.
 
@@ -645,11 +665,11 @@ export function isOtpDeliveryConfigured(): boolean {
 
 نقش‌ها و مجوزها:
 
-| نقش             | مجوزها                                                                                         |
-| --------------- | ---------------------------------------------------------------------------------------------- |
-| `USER`          | هیچ مجوز مدیریتی؛ فقط حساب خودش                                                                |
-| `SUPPORT_AGENT` | هیچ دسترسی به فهرست یا مدیریت کاربران؛ مجوز تیکت در فاز ۶                                      |
-| `ADMIN`         | `users.read`, `users.updateIdentity`, `users.changeRole`, `users.activate`, `users.deactivate` |
+| نقش             | مجوزها                                                                                                                                                                              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `USER`          | `tickets.create`, `tickets.readOwn`؛ هیچ مجوز مدیریتی                                                                                                                               |
+| `SUPPORT_AGENT` | `tickets.create`, `tickets.readOwn`, `tickets.readAll`, `tickets.assign`, `tickets.changeStatus`, `tickets.changePriority`, `tickets.changeCategory`؛ بدون دسترسی به مدیریت کاربران |
+| `ADMIN`         | همه مجوزهای صریح کاربران و تیکت‌ها                                                                                                                                                  |
 
 هیچ wildcard یا مجوز `*` وجود ندارد. افزودن مجوز جدید یعنی تغییر کد، نگاشت نقش و تست.
 
@@ -684,6 +704,9 @@ export function isOtpDeliveryConfigured(): boolean {
 | `/forbidden`        | Server Component               | پیاده‌سازی شده | صفحه ۴۰۳ برای کاربر وارد‌شده بدون مجوز                               |
 | `/admin/users`      | Server Component               | پیاده‌سازی شده | فهرست، جست‌وجو، فیلتر و صفحه‌بندی کاربران؛ فقط `users.read`          |
 | `/admin/users/[id]` | Server Component + Client Form | پیاده‌سازی شده | جزئیات، ویرایش هویت، تغییر نقش و وضعیت؛ فقط `users.read` برای مشاهده |
+| `/tickets`          | Server Component               | پیاده‌سازی شده | فهرست و فیلتر وضعیت/اولویت/دسته؛ `USER` فقط تیکت خودش                |
+| `/tickets/new`      | Server Component + Client Form | پیاده‌سازی شده | ایجاد تیکت با عنوان، توضیح و دسته فعال                               |
+| `/tickets/[id]`     | Server Component + Client Form | پیاده‌سازی شده | جزئیات، تاریخچه و فرم‌های مدیریت؛ دسترسی غیرمجاز ۴۰۴                 |
 | `/_not-found`       | داخلی Next.js                  | پیش‌فرض        | صفحه ۴۰۴ سفارشی ندارد                                                |
 
 ### ۹.۲. APIها
@@ -708,12 +731,11 @@ export function isOtpDeliveryConfigured(): boolean {
 
 این مسیرها هنوز وجود ندارند:
 
-- `/tickets`
 - `/dashboard`
 - `/admin/settings`
 - `/register`
 - `/forgot-password`
-- `/api/tickets`
+- `/api/tickets` (مکالمه و پیوست در فاز ۷)
 
 درخواست به آن‌ها ۴۰۴ می‌دهد.
 
@@ -834,28 +856,29 @@ React Hook Form و کتابخانه فرم اضافه نشده است. معما�
 
 ## ۱۱. اسکریپت‌ها و کنترل کیفیت
 
-| دستور                                 | کار                       |
-| ------------------------------------- | ------------------------- |
-| `npm run dev`                         | اجرای توسعه               |
-| `npm run build`                       | build تولیدی              |
-| `npm run start`                       | اجرای build               |
-| `npm run lint`                        | ESLint                    |
-| `npm run typecheck`                   | بررسی TypeScript          |
-| `npm run format`                      | فرمت با Prettier          |
-| `npm run format:check`                | بررسی فرمت                |
-| `npm run test`                        | تست احراز هویت و RBAC     |
-| `npm run test:auth`                   | تست احراز هویت            |
-| `npm run test:rbac`                   | تست RBAC و مدیریت کاربران |
-| `npm run admin:create`                | ساخت اولین مدیر           |
-| `npm run db:generate`                 | تولید Prisma Client       |
-| `npm run db:validate`                 | اعتبارسنجی schema         |
-| `npm run db:deploy`                   | اعمال migrationها         |
-| `npm run db:seed`                     | داده اولیه                |
-| `npm run db:studio`                   | Prisma Studio             |
-| `npm run db:migrate -- --name <name>` | migration جدید            |
-| `docker compose up -d --build`        | اجرای کامل تولیدی         |
-| `docker compose logs -f app`          | لاگ برنامه                |
-| `docker compose run --rm migrate`     | migration و seed          |
+| دستور                                 | کار                         |
+| ------------------------------------- | --------------------------- |
+| `npm run dev`                         | اجرای توسعه                 |
+| `npm run build`                       | build تولیدی                |
+| `npm run start`                       | اجرای build                 |
+| `npm run lint`                        | ESLint                      |
+| `npm run typecheck`                   | بررسی TypeScript            |
+| `npm run format`                      | فرمت با Prettier            |
+| `npm run format:check`                | بررسی فرمت                  |
+| `npm run test`                        | تست احراز هویت، RBAC و تیکت |
+| `npm run test:auth`                   | تست احراز هویت              |
+| `npm run test:rbac`                   | تست RBAC و مدیریت کاربران   |
+| `npm run test:tickets`                | تست هسته تیکت               |
+| `npm run admin:create`                | ساخت اولین مدیر             |
+| `npm run db:generate`                 | تولید Prisma Client         |
+| `npm run db:validate`                 | اعتبارسنجی schema           |
+| `npm run db:deploy`                   | اعمال migrationها           |
+| `npm run db:seed`                     | داده اولیه                  |
+| `npm run db:studio`                   | Prisma Studio               |
+| `npm run db:migrate -- --name <name>` | migration جدید              |
+| `docker compose up -d --build`        | اجرای کامل تولیدی           |
+| `docker compose logs -f app`          | لاگ برنامه                  |
+| `docker compose run --rm migrate`     | migration و seed            |
 
 قبل از commit یا تحویل، این ترتیب توصیه می‌شود:
 
@@ -879,20 +902,23 @@ npm run build
 npm run test
 ```
 
-این اسکریپت از `node --test` و `tsx` استفاده می‌کند و `.env.local` را بارگذاری می‌کند. برای اجرای جداگانه:
+این اسکریپت از `node --test`، `tsx` و `scripts/run-tests.ts` استفاده می‌کند. اجراکننده ابتدا `.env` و سپس `.env.local` را بارگذاری می‌کند (متغیرهای از پیش تنظیم‌شده و کلیدهای `.env` بازنویسی نمی‌شوند)، با اعتبارنامه‌های `DATABASE_URL` به دیتابیس نگهدارنده `postgres` وصل می‌شود، یک دیتابیس موقت با نام `ticketfarsi_test_<timestamp>_<pid>` می‌سازد، migrationها را فقط روی همان دیتابیس اعمال می‌کند، تست‌ها را به‌صورت سری با `--test-concurrency=1` و `DATABASE_URL` موقت اجرا می‌کند و در پایان دیتابیس موقت را حذف می‌کند. دیتابیس اصلی برنامه هرگز تغییر نمی‌کند و همه تست‌های دیتابیسی (auth، RBAC و tickets) با `assertIsolatedTestDatabase()` در صورت مشاهده نام دیتابیس غیر از `ticketfarsi_test*` اجرا را متوقف می‌کنند.
+
+برای اجرای جداگانه:
 
 ```bash
 npm run test:auth
 npm run test:rbac
+npm run test:tickets
 ```
 
 ### ۱۲.۲. پیش‌نیاز
 
 - PostgreSQL در حال اجرا.
-- `.env.local` با `DATABASE_URL`، `AUTH_SECRET` و `OTP_PEPPER`.
-- migrationها اعمال شده باشند.
+- `.env.local` (یا `.env`) با `DATABASE_URL`، `AUTH_SECRET` و `OTP_PEPPER`.
+- کاربر `DATABASE_URL` اجازه ساخت و حذف دیتابیس موقت را داشته باشد؛ کاربر پیش‌فرض Docker این دسترسی را دارد.
 
-تست‌ها داده می‌سازند و حذف می‌کنند؛ بنابراین دیتابیس باید مخصوص تست باشد. یک روش قابل تکرار با Docker:
+migrationهای دیتابیس موقت به‌صورت خودکار اعمال می‌شوند. اگر نمی‌خواهید دیتابیس موقت روی سرور اصلی ساخته شود، می‌توانید PostgreSQL را در یک کانتینر جدا اجرا کنید و `DATABASE_URL` را به آن اشاره دهید؛ اجراکننده همچنان دیتابیس موقت خودش را می‌سازد و حذف می‌کند:
 
 ```powershell
 docker run -d --name ticketfarsi-test-db `
@@ -900,11 +926,10 @@ docker run -d --name ticketfarsi-test-db `
   -p 127.0.0.1:55432:5432 postgres:17-alpine
 
 $env:DATABASE_URL="postgresql://test:test@127.0.0.1:55432/ticketfarsi_test?schema=public"
-npm.cmd run db:deploy
 npm.cmd run test
 ```
 
-`node --env-file` و `process.loadEnvFile` مقدار `DATABASE_URL` را که از قبل در محیط تنظیم شده بازنویسی نمی‌کنند؛ بنابراین متغیر محیطی تست بر `.env.local` اولویت دارد. پس از پایان کار، کانتینر تست را با `docker rm -f ticketfarsi-test-db` حذف کنید.
+`process.loadEnvFile` متغیرهایی را که از قبل در محیط تنظیم شده‌اند بازنویسی نمی‌کند؛ بنابراین متغیر محیطی تست بر هر دو فایل اولویت دارد. همچنین چون `.env` پیش از `.env.local` بارگذاری می‌شود، در صورت تکراری بودن یک کلید میان این دو فایل، مقدار `.env` اولویت دارد. پس از پایان کار، کانتینر تست را با `docker rm -f ticketfarsi-test-db` حذف کنید.
 
 ### ۱۲.۳. پوشش فعلی
 
@@ -944,12 +969,30 @@ npm.cmd run test
 14. اتمیک بودن ویرایش هویت هنگام تعارض ایمیل یکتا؛ نام تغییر نمی‌کند.
 15. نبود Audit Log برای تغییر بی‌اثر (no-op) نقش یا وضعیت.
 
+`tests/tickets/tickets.test.ts` این موارد را بررسی می‌کند:
+
+1. قالب شماره `TF-YYYY-NNNNNN`، سال تهران و رد overflow.
+2. جدول انتقال وضعیت، حفظ `resolvedAt` در بستن تیکت حل‌شده، پاک‌شدن هر دو زمان در بازگشایی و ثبت چرخه حل مجدد.
+3. تشخیص خطای تعارض تراکنش در شکل‌های Prisma `P2034`، `TransactionWriteConflict` و `meta.driverAdapterError.cause` با SQLSTATE `40001`.
+4. fallback نام دسته‌بندی: زبان درخواستی، زبان دیگر، slug.
+5. رد mass assignment و مقادیر نامعتبر در اسکیمای ایجاد و mutation و اعتبارسنجی مستقل در لایه سرویس.
+6. پارس امن query فیلترها.
+7. ایجاد تیکت با مقادیر اولیه، شماره اتمیک و تاریخچه `TICKET_CREATED`.
+8. شماره‌گذاری یکتا و پیوسته در پنج ایجاد هم‌زمان، یک تاریخچه ایجاد برای هر تیکت و rollback کامل شمارنده/تیکت/تاریخچه در خطا.
+9. محدودیت خواندن `USER` به تیکت‌های خودش و دسترسی کامل کارشناس/مدیر.
+10. اعتبارسنجی مجدد actor در سرویس‌های خواندن از دیتابیس و رد viewer جعلی یا غیرفعال.
+11. تغییر وضعیت مجاز/غیرمجاز، no-op بدون تاریخچه و ترتیب تاریخچه.
+12. تغییر اولویت و دسته‌بندی، الزام دسته فعال و حفظ دسته غیرفعال موجود.
+13. واگذاری فقط به کارشناس فعال، پاک‌کردن واگذاری و عدم حذف خودکار واگذاری غیرفعال.
+14. رد viewer جعلی یا غیرفعال در تراکنش.
+15. کاتالوگ پایدار actionهای تاریخچه و نبود نوشتن پیام/اعلان/Audit Log در ایجاد تیکت.
+
 ### ۱۲.۴. داده‌های تست
 
-تست یک کاربر موقت با ایمیل شامل suffix یکتا می‌سازد و در پایان، کاربر، کدهای OTP و شمارنده‌های rate limit مربوط به همان suffix را حذف می‌کند. با این حال:
+تست‌ها کاربر، دسته‌بندی و تیکت موقت با suffix یکتا می‌سازند و در پایان تاریخچه و تیکت‌ها، دسته‌بندی‌ها، کاربران، کدهای OTP و شمارنده‌های rate limit مربوط را حذف می‌کنند. تست سقف شمارنده سال ۹۸۷۶ ابتدا نبود آن سال را بررسی می‌کند و فقط رکوردی را حذف می‌کند که خودش ساخته است؛ هیچ `deleteMany` روی شمارنده‌ها انجام نمی‌شود. شمارنده سال جاری عمداً بازنشانی نمی‌شود و کل دیتابیس موقت پس از اجرا حذف می‌شود. با این حال:
 
-- دیتابیس تست باید جدا و دورریختنی باشد (بخش ۱۲.۲)؛ روی دیتابیس توسعه یا production اجرا نشود.
-- اگر تست وسط کار متوقف شود، ممکن است داده موقت باقی بماند.
+- همه تست‌های دیتابیسی (auth، RBAC و tickets) فقط روی دیتابیس با نام `ticketfarsi_test*` اجرا می‌شوند؛ روی دیتابیس توسعه یا production اجرا نشوند.
+- اگر اجرای والد وسط کار متوقف شود، ممکن است یک دیتابیس موقت `ticketfarsi_test_*` باقی بماند؛ دیتابیس اصلی برنامه تحت تأثیر قرار نمی‌گیرد.
 - داده تست با suffix یکتا نام‌گذاری می‌شود تا اجرای هم‌زمان یا تکراری تداخل نکند.
 
 ### ۱۲.۵. چیزهایی که تست خودکار ندارند
@@ -959,7 +1002,7 @@ npm.cmd run test
 - تست بصری RTL/LTR و تم.
 - تست دسترسی‌پذیری با صفحه‌خوان.
 - تست ارسال واقعی ایمیل/پیامک.
-- تست بار سنگین (load test)؛ فقط هم‌زمانی دو تغییر مدیر پوشش داده شده است.
+- تست بار سنگین (load test)؛ فقط هم‌زمانی دو تغییر مدیر و پنج ایجاد تیکت پوشش داده شده است.
 - تست End-to-End مرورگر برای جریان کامل ورود و ویرایش کاربر.
 
 ---
@@ -1063,16 +1106,16 @@ npm run start -- --port 3001
 - RBAC با کاتالوگ مجوز، guard صفحه/اکشن و بررسی مجدد در سرویس.
 - مدیریت کاربران: فهرست، جست‌وجو، فیلتر، جزئیات، ویرایش هویت، نقش و وضعیت.
 - محافظت از آخرین مدیر فعال و Audit Log تغییر نقش/وضعیت.
+- هسته تیکت: ایجاد، شماره‌گذاری اتمیک، فهرست/جزئیات، فیلتر وضعیت/اولویت/دسته، واگذاری، وضعیت، اولویت، دسته‌بندی و تاریخچه.
 - اسکریپت `admin:create` و پشتیبانی آن در image migrator.
-- تست‌های احراز هویت و RBAC.
+- تست‌های احراز هویت، RBAC و تیکت.
 - Docker production چندمرحله‌ای، non-root و Compose کامل.
 - migration و seed خودکار پیش از شروع app.
 
 ### ۱۴.۲. نیمه‌پیاده‌سازی‌شده
 
 - OTP: منطق کامل، ارسال واقعی ندارد.
-- Audit Log: نوشته می‌شود، اما UI مشاهده و جست‌وجو ندارد.
-- جداول تیکت: ساختار وجود دارد، منطق و UI ندارد.
+- Audit Log: نوشته می‌شود، اما UI مشاهده و جست‌وجو ندارد و فاز ۶ از آن استفاده نمی‌کند.
 
 ### ۱۴.۳. پیاده‌سازی‌نشده
 
@@ -1081,11 +1124,9 @@ npm run start -- --port 3001
 - بازیابی رمز.
 - تغییر رمز.
 - احراز هویت دومرحله‌ای.
-- ساخت تیکت.
-- فهرست و جزئیات تیکت.
 - پاسخ و یادداشت داخلی.
 - پیوست فایل.
-- جست‌وجو و فیلتر.
+- جست‌وجوی متنی تیکت‌ها (فیلتر وضعیت/اولویت/دسته پیاده‌سازی شده است).
 - داشبورد.
 - اعلان.
 - Audit Log UI.
@@ -1096,7 +1137,7 @@ npm run start -- --port 3001
 ### ۱۴.۴. فازهای بعدی
 
 - فاز ۵: RBAC و مدیریت کاربران ✅
-- فاز ۶: هسته تیکتینگ.
+- فاز ۶: هسته تیکتینگ ✅
 - فاز ۷: مکالمه و پیوست.
 - فاز ۸: داشبوردها.
 - فاز ۹: اعلان‌ها و Audit Log.
@@ -1117,9 +1158,12 @@ npm run start -- --port 3001
 - [`docs/USER_GUIDE.fa.md`](./USER_GUIDE.fa.md) — راهنمای کاربر.
 - `src/lib/auth/options.ts` — پیکربندی Auth.js.
 - `src/lib/otp/service.ts` — قوانین OTP.
+- `src/lib/services/tickets.ts` — قوانین هسته تیکت.
+- `src/lib/tickets/` — شماره‌گذاری، انتقال وضعیت، تاریخچه و نمایش دسته‌بندی.
 - `src/lib/env.ts` — اعتبارسنجی محیط.
 - `prisma/schema.prisma` — مدل داده.
 - `tests/auth/auth.test.ts` — تست‌های احراز هویت.
+- `tests/tickets/tickets.test.ts` — تست‌های هسته تیکت.
 
 ---
 
@@ -1136,5 +1180,5 @@ npm run start -- --port 3001
 | ثبت‌نام        | پیاده‌سازی نشده                  | نه                                |
 | مدیریت کاربران | پیاده‌سازی شده                   | بله، فقط برای مدیر                |
 | RBAC           | پیاده‌سازی شده                   | بله، فقط برای مدیر                |
-| تیکت           | فقط ساختار دیتابیس               | نه                                |
+| تیکت           | هسته تیکت پیاده‌سازی شده         | بله                               |
 | بازیابی رمز    | فقط ساختار دیتابیس               | نه                                |

@@ -31,6 +31,9 @@ import {
   parseListUsersQuery,
   setUserActiveSchema,
 } from "@/lib/validation/admin-users";
+import { assertIsolatedTestDatabase } from "../support/test-database";
+
+assertIsolatedTestDatabase();
 
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const createdUserIds: string[] = [];
@@ -147,18 +150,43 @@ after(async () => {
 
 test("permission catalog is explicit and roles only receive granted permissions", () => {
   assert.deepEqual([...ALL_PERMISSIONS].sort(), Object.values(PERMISSIONS).sort());
-  assert.deepEqual(ROLE_PERMISSIONS.USER, []);
-  assert.deepEqual(ROLE_PERMISSIONS.SUPPORT_AGENT, []);
+  assert.deepEqual([...ROLE_PERMISSIONS.USER].sort(), [
+    PERMISSIONS.TICKETS_CREATE,
+    PERMISSIONS.TICKETS_READ_OWN,
+  ]);
+  assert.deepEqual([...ROLE_PERMISSIONS.SUPPORT_AGENT].sort(), [
+    PERMISSIONS.TICKETS_ASSIGN,
+    PERMISSIONS.TICKETS_CHANGE_CATEGORY,
+    PERMISSIONS.TICKETS_CHANGE_PRIORITY,
+    PERMISSIONS.TICKETS_CHANGE_STATUS,
+    PERMISSIONS.TICKETS_CREATE,
+    PERMISSIONS.TICKETS_READ_ALL,
+    PERMISSIONS.TICKETS_READ_OWN,
+  ]);
   assert.deepEqual([...ROLE_PERMISSIONS.ADMIN].sort(), [...ALL_PERMISSIONS].sort());
 
   for (const permission of ALL_PERMISSIONS) {
     assert.equal(can("ADMIN", permission), true);
-    assert.equal(can("USER", permission), false);
-    assert.equal(can("SUPPORT_AGENT", permission), false);
   }
+
+  assert.equal(can("USER", PERMISSIONS.TICKETS_CREATE), true);
+  assert.equal(can("USER", PERMISSIONS.TICKETS_READ_OWN), true);
+  assert.equal(can("USER", PERMISSIONS.TICKETS_READ_ALL), false);
+  assert.equal(can("USER", PERMISSIONS.TICKETS_ASSIGN), false);
+  assert.equal(can("USER", PERMISSIONS.USERS_READ), false);
+
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_CREATE), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_READ_ALL), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_READ_OWN), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_ASSIGN), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_CHANGE_STATUS), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_CHANGE_PRIORITY), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_CHANGE_CATEGORY), true);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.USERS_READ), false);
 
   assert.equal(can("ADMIN", "*" as Permission), false);
   assert.equal(can("ADMIN", "users.delete" as Permission), false);
+  assert.equal(can("ADMIN", "tickets.delete" as Permission), false);
 });
 
 test("assertCan rejects missing, inactive and unauthorized viewers", async () => {
