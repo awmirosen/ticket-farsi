@@ -184,6 +184,7 @@ test("permission catalog is explicit and roles only receive granted permissions"
   assert.equal(can("USER", PERMISSIONS.MESSAGES_READ_INTERNAL), false);
   assert.equal(can("USER", PERMISSIONS.MESSAGES_CREATE_INTERNAL), false);
   assert.equal(can("USER", PERMISSIONS.USERS_READ), false);
+  assert.equal(can("USER", PERMISSIONS.AUDIT_READ), false);
 
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_CREATE), true);
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.TICKETS_READ_ALL), true);
@@ -197,7 +198,9 @@ test("permission catalog is explicit and roles only receive granted permissions"
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.MESSAGES_READ_INTERNAL), true);
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.MESSAGES_CREATE_INTERNAL), true);
   assert.equal(can("SUPPORT_AGENT", PERMISSIONS.USERS_READ), false);
+  assert.equal(can("SUPPORT_AGENT", PERMISSIONS.AUDIT_READ), false);
 
+  assert.equal(can("ADMIN", PERMISSIONS.AUDIT_READ), true);
   assert.equal(can("ADMIN", "*" as Permission), false);
   assert.equal(can("ADMIN", "users.delete" as Permission), false);
   assert.equal(can("ADMIN", "tickets.delete" as Permission), false);
@@ -486,6 +489,58 @@ test("identity updates are atomic when a unique field conflicts", async () => {
   });
   assert.equal(unchanged.email, first.email);
   assert.notEqual(unchanged.name, "Changed name");
+});
+
+test("identity updates audit changed field names only and no-ops write nothing", async () => {
+  const admin = await createUser("ADMIN", "identity-audit-admin");
+  const target = await createUser("USER", "identity-audit-target");
+  const adminViewer = await viewerFor(admin.id);
+  const targetBefore = await prisma.user.findUniqueOrThrow({
+    where: { id: target.id },
+    select: { name: true, email: true, phone: true },
+  });
+
+  const updated = await updateUserIdentity(adminViewer, target.id, {
+    name: `${targetBefore.name} Changed`,
+    email: `phase5-identity-changed-${suffix}@example.invalid`,
+    phone: `+1555${Date.now().toString().slice(-7)}`,
+  });
+  assert.notEqual(updated.name, targetBefore.name);
+
+  const logs = await prisma.auditLog.findMany({
+    where: { entityId: target.id, action: "USER_IDENTITY_UPDATED" },
+  });
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].actorId, admin.id);
+  assert.equal(logs[0].entityType, "User");
+  assert.deepEqual(logs[0].metadata, { changedFields: ["name", "email", "phone"] });
+
+  const serialized = JSON.stringify(logs);
+  for (const value of [
+    targetBefore.name,
+    targetBefore.email,
+    updated.name,
+    updated.email,
+    updated.phone,
+    "passwordHash",
+  ]) {
+    if (value) {
+      assert.equal(serialized.includes(value), false);
+    }
+  }
+
+  const countAfterUpdate = logs.length;
+  await updateUserIdentity(adminViewer, target.id, {
+    name: updated.name,
+    email: updated.email,
+    phone: updated.phone,
+  });
+  assert.equal(
+    await prisma.auditLog.count({
+      where: { entityId: target.id, action: "USER_IDENTITY_UPDATED" },
+    }),
+    countAfterUpdate,
+  );
 });
 
 test("no-op role and status changes do not write audit logs", async () => {

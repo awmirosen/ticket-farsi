@@ -2,7 +2,7 @@
 
 سامانه مدیریت تیکت و پشتیبانی دوزبانه (فارسی / انگلیسی).
 
-> وضعیت: **فاز ۷ — مکالمه و پیوست** (پاسخ عمومی، یادداشت داخلی، فهرست پیام‌ها و پیوست امن روی volume خصوصی)، همراه با **فاز ۶ (هسته تیکت)**، **فاز ۵ (RBAC و مدیریت کاربران)** و **داکر‌سازی کامل (Docker Compose)**. اعلان‌ها و Audit Log UI در فازهای بعدی اضافه می‌شوند.
+> وضعیت: **فاز ۹ — اعلان‌ها و گزارش رویداد** (اعلان درون‌برنامه‌ای برای کاربران، گزارش رویداد فقط‌خواندنی برای مدیران)، همراه با **فاز ۸ (داشبوردها)**، **فاز ۷ (مکالمه و پیوست)**، **فاز ۶ (هسته تیکت)**، **فاز ۵ (RBAC و مدیریت کاربران)** و **داکر‌سازی کامل (Docker Compose)**.
 
 ## مستندات
 
@@ -35,6 +35,8 @@ docker compose ps
 - برنامه: <http://localhost:3000>
 - صفحه ورود: <http://localhost:3000/login>
 - تیکت‌ها: <http://localhost:3000/tickets>
+- اعلان‌ها: <http://localhost:3000/notifications>
+- گزارش رویداد (فقط مدیر): <http://localhost:3000/admin/audit>
 - بررسی سلامت: <http://localhost:3000/api/health>
 
 در اولین اجرا، سرویس یک‌باره‌ی `migrate` پس از healthy شدن PostgreSQL، migrationها را اعمال و seed را اجرا می‌کند و تنها پس از موفقیت آن، سرویس `app` شروع می‌شود. داده‌های PostgreSQL در volume نام‌دار `ticketfarsi_pgdata` و فایل‌های خام پیوست‌ها در volume خصوصی `ticketfarsi_uploads` (فقط داخل کانتینر `app` و برای کاربر non-root) باقی می‌مانند. هیچ مسیر عمومی برای دسترسی مستقیم به فایل‌ها وجود ندارد و دانلود فقط از Route Handler احراز هویت‌شده انجام می‌شود.
@@ -173,11 +175,11 @@ npm run db:seed
 ## ساختار
 
 ```
-src/app          مسیرها، layout، route handlerها (شامل /admin/users، /tickets و API پیوست‌ها)
-src/actions      Server Actionها (از جمله ایجاد پاسخ عمومی و یادداشت داخلی)
-src/components   کامپوننت‌های UI، layout، فرم‌های تیکت و مکالمه
+src/app          مسیرها، layout، route handlerها (شامل /admin/users، /admin/audit، /notifications، /tickets و API پیوست‌ها)
+src/actions      Server Actionها (از جمله ایجاد پاسخ عمومی، یادداشت داخلی و خواندن اعلان‌ها)
+src/components   کامپوننت‌های UI، layout، فرم‌های تیکت، مکالمه و اعلان‌ها
 src/i18n         واژه‌نامه‌ها، locale و جهت متن
-src/lib          زیرساخت مشترک (env، auth، RBAC، tickets، messages، attachments، services، repositories، validation)
+src/lib          زیرساخت مشترک (env، auth، RBAC، tickets، messages، notifications، attachments، services، repositories، validation)
 scripts          اسکریپت یک‌باره‌ی ساخت اولین مدیر
 prisma           schema، migrationها و seed
 docs             مستندات معماری و تصمیم‌ها
@@ -207,8 +209,8 @@ docker-compose.yml  سرویس‌های db، migrate و app به‌همراه vo
 5. RBAC و مدیریت کاربران ✅
 6. هسته تیکت ✅
 7. مکالمه و پیوست ✅
-8. داشبوردها
-9. اعلان‌ها و Audit Log
+8. داشبوردها ✅
+9. اعلان‌ها و Audit Log ✅
 10. تنظیمات مدیر
 11. تست و بازبینی امنیتی
 12. داکر ✅ (به‌صورت مستقل و پیش از فاز ۵ انجام شد)

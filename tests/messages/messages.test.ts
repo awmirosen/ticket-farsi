@@ -20,6 +20,7 @@ import {
 import { AuthenticationRequiredError, PermissionDeniedError } from "@/lib/auth/authorization";
 import { loadViewerById, type Viewer } from "@/lib/auth/viewer";
 import { prisma } from "@/lib/db";
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/repositories/audit-log";
 import {
   createInternalNote,
   createPublicMessage,
@@ -520,9 +521,53 @@ test("public replies follow ticket visibility and internal notes are staff-only"
     [firstTieId, secondTieId],
   );
 
-  assert.equal(await prisma.notification.count({ where: { ticketId: ticketA.id } }), 0);
+  const ticketANotifications = await prisma.notification.findMany({
+    where: { ticketId: ticketA.id },
+  });
+  assert.equal(ticketANotifications.length, 1);
+  assert.equal(ticketANotifications[0].userId, userA.id);
+  assert.equal(ticketANotifications[0].type, "NEW_REPLY");
+  assert.equal(ticketANotifications[0].isRead, false);
+  assert.deepEqual(ticketANotifications[0].payload, { ticketNumber: ticketA.number });
   assert.equal(await prisma.notification.count({ where: { ticketId: ticketB.id } }), 0);
-  assert.equal(await prisma.auditLog.count(), auditLogsBefore);
+
+  const testAuditLogs = await prisma.auditLog.findMany({
+    where: {
+      actorId: { in: [userA.id, userB.id, support.id, admin.id] },
+    },
+  });
+  assert.equal(testAuditLogs.length, 7);
+  const auditCounts = new Map<string, number>();
+  for (const log of testAuditLogs) {
+    auditCounts.set(log.action, (auditCounts.get(log.action) ?? 0) + 1);
+  }
+  assert.equal(auditCounts.get(AUDIT_ACTIONS.TICKET_CREATED), 3);
+  assert.equal(auditCounts.get(AUDIT_ACTIONS.PUBLIC_REPLY_CREATED), 2);
+  assert.equal(auditCounts.get(AUDIT_ACTIONS.INTERNAL_NOTE_CREATED), 2);
+  assert.equal(await prisma.auditLog.count(), auditLogsBefore + 7);
+  assert.ok(
+    testAuditLogs.every(
+      (log) =>
+        log.action === AUDIT_ACTIONS.TICKET_CREATED ||
+        log.action === AUDIT_ACTIONS.PUBLIC_REPLY_CREATED ||
+        log.action === AUDIT_ACTIONS.INTERNAL_NOTE_CREATED,
+    ),
+  );
+  const messageAuditLogs = testAuditLogs.filter(
+    (log) => log.entityType === AUDIT_ENTITY_TYPES.TICKET_MESSAGE,
+  );
+  assert.equal(messageAuditLogs.length, 4);
+  const serializedAudit = JSON.stringify(testAuditLogs);
+  for (const forbidden of [
+    "first public message",
+    "support reply",
+    "staff only note",
+    "admin note",
+    "Visibility ticket",
+    "Visibility ticket description",
+  ]) {
+    assert.equal(serializedAudit.includes(forbidden), false);
+  }
 });
 
 test("attachments enforce access, limits, safe storage and cleanup", async () => {
@@ -795,6 +840,9 @@ test("attachments enforce access, limits, safe storage and cleanup", async () =>
     0,
   );
 
+  // Messages authored by the creator do not notify anyone else on this unassigned ticket.
+  assert.equal(await prisma.notification.count({ where: { ticketId: ticketA.id } }), 0);
+
   // Closed tickets reject new messages and uploads without reopening.
   const closed = await changeTicketStatus(supportViewer, ticketA.id, "CLOSED");
   assert.equal(closed.status, "CLOSED");
@@ -835,7 +883,12 @@ test("attachments enforce access, limits, safe storage and cleanup", async () =>
     await prisma.ticketAttachment.count({ where: { message: { ticketId: ticketA.id } } }),
     attachmentsBeforeClosed,
   );
-  assert.equal(await prisma.notification.count({ where: { ticketId: ticketA.id } }), 0);
+  const closeNotifications = await prisma.notification.findMany({
+    where: { ticketId: ticketA.id },
+  });
+  assert.equal(closeNotifications.length, 1);
+  assert.equal(closeNotifications[0].userId, userA.id);
+  assert.equal(closeNotifications[0].type, "STATUS_CHANGED");
 
   const reopened = await changeTicketStatus(supportViewer, ticketA.id, "OPEN");
   assert.equal(reopened.status, "OPEN");
@@ -844,7 +897,46 @@ test("attachments enforce access, limits, safe storage and cleanup", async () =>
     body: "allowed after reopen",
   });
   assert.equal(afterReopen.type, "PUBLIC");
-  assert.equal(await prisma.auditLog.count(), auditLogsBefore);
+
+  const ticketANotifications = await prisma.notification.findMany({
+    where: { ticketId: ticketA.id },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  assert.equal(ticketANotifications.length, 2);
+  assert.equal(ticketANotifications[0].userId, userA.id);
+  assert.equal(ticketANotifications[1].userId, userA.id);
+  assert.equal(ticketANotifications[0].type, "STATUS_CHANGED");
+  assert.equal(ticketANotifications[1].type, "STATUS_CHANGED");
+  assert.deepEqual(ticketANotifications[0].payload, { ticketNumber: ticketA.number });
+  assert.equal(await prisma.notification.count({ where: { ticketId: ticketB.id } }), 0);
+
+  const testAuditLogs = await prisma.auditLog.findMany({
+    where: {
+      actorId: { in: [userA.id, userB.id, support.id] },
+    },
+  });
+  assert.equal(testAuditLogs.length, 11);
+  const auditCounts = new Map<string, number>();
+  for (const log of testAuditLogs) {
+    auditCounts.set(log.action, (auditCounts.get(log.action) ?? 0) + 1);
+  }
+  assert.equal(auditCounts.get(AUDIT_ACTIONS.TICKET_CREATED), 2);
+  assert.equal(auditCounts.get(AUDIT_ACTIONS.TICKET_STATUS_CHANGED), 2);
+  assert.equal(auditCounts.get(AUDIT_ACTIONS.PUBLIC_REPLY_CREATED), 6);
+  assert.equal(auditCounts.get(AUDIT_ACTIONS.INTERNAL_NOTE_CREATED), 1);
+  assert.equal(await prisma.auditLog.count(), auditLogsBefore + 11);
+  const serializedAudit = JSON.stringify(testAuditLogs);
+  for (const forbidden of [
+    "public with attachment",
+    "internal with attachment",
+    "attachment limit",
+    "save failure",
+    "db failure",
+    "allowed after reopen",
+    "Attachment ticket",
+  ]) {
+    assert.equal(serializedAudit.includes(forbidden), false);
+  }
 });
 
 test("inactive, stale and forged actors cannot read or mutate messages or attachments", async () => {

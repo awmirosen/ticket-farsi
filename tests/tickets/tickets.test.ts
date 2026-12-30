@@ -8,6 +8,7 @@ import { ALL_PERMISSIONS, PERMISSIONS, can } from "@/lib/auth/permissions";
 import { loadViewerById, type Viewer } from "@/lib/auth/viewer";
 import { prisma } from "@/lib/db";
 import { isTransactionWriteConflict, runSerializableTransaction } from "@/lib/db/transactions";
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, createAuditLog } from "@/lib/repositories/audit-log";
 import {
   allocateTicketNumber,
   createTicketHistoryWithClient,
@@ -453,11 +454,24 @@ test("ticket creation sets defaults, uses a Tehran year and appends creation his
   const [messages, notifications, auditLogs] = await Promise.all([
     prisma.ticketMessage.count({ where: { ticketId: first.id } }),
     prisma.notification.count({ where: { ticketId: first.id } }),
-    prisma.auditLog.count({ where: { entityId: first.id } }),
+    prisma.auditLog.findMany({ where: { entityId: first.id } }),
   ]);
   assert.equal(messages, 0);
   assert.equal(notifications, 0);
-  assert.equal(auditLogs, 0);
+  assert.equal(auditLogs.length, 1);
+  assert.equal(auditLogs[0].action, AUDIT_ACTIONS.TICKET_CREATED);
+  assert.equal(auditLogs[0].entityType, AUDIT_ENTITY_TYPES.TICKET);
+  assert.equal(auditLogs[0].actorId, creator.id);
+  assert.equal(auditLogs[0].ipAddress, null);
+  assert.deepEqual(auditLogs[0].metadata, {
+    number: first.number,
+    status: "OPEN",
+    priority: "MEDIUM",
+    categoryId: category.id,
+  });
+  const serializedAudit = JSON.stringify(auditLogs);
+  assert.equal(serializedAudit.includes("First ticket"), false);
+  assert.equal(serializedAudit.includes("First ticket description"), false);
 });
 
 test("concurrent ticket creation allocates unique sequential numbers", async () => {
@@ -549,6 +563,14 @@ test("failed ticket transaction rolls back the counter, ticket and history", asy
           toValue: "OPEN",
         });
 
+        await createAuditLog(tx, {
+          actorId: creator.id,
+          action: AUDIT_ACTIONS.TICKET_CREATED,
+          entityType: AUDIT_ENTITY_TYPES.TICKET,
+          entityId: ticket.id,
+          metadata: { number: attemptedNumber },
+        });
+
         throw new Error("forced rollback");
       }),
     /forced rollback/,
@@ -559,6 +581,12 @@ test("failed ticket transaction rolls back the counter, ticket and history", asy
   assert.equal(await prisma.ticket.findUnique({ where: { number: attemptedNumber } }), null);
   assert.equal(
     await prisma.ticketHistory.count({ where: { ticket: { number: attemptedNumber } } }),
+    0,
+  );
+  assert.equal(
+    await prisma.auditLog.count({
+      where: { entityType: AUDIT_ENTITY_TYPES.TICKET, entityId: { not: "" }, actorId: creator.id },
+    }),
     0,
   );
 });

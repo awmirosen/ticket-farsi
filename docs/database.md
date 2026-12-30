@@ -77,8 +77,8 @@ Prisma 7 فایل `.env` را خودکار نمی‌خواند؛ `prisma.config.
 | `TicketMessage`                                | پیام عمومی یا یادداشت داخلی (`MessageType`)؛ در فاز ۷ ساخته و با ترتیب `createdAt, id` خوانده می‌شود                                                       |
 | `TicketAttachment`                             | متادیتای پیوست متصل به یک `TicketMessage` (نام نمایشی پاک‌سازی‌شده، `mimeType`، `size`، `storedName` مات)؛ بایت خام در `ATTACHMENT_STORAGE_DIR` خصوصی است  |
 | `TicketHistory`                                | تاریخچه append-only تغییرات تیکت؛ حذف تیکت تا وقتی history دارد ممنوع است                                                                                  |
-| `Notification`                                 | اعلان درون‌برنامه‌ای با وضعیت خوانده‌شده                                                                                                                   |
-| `AuditLog`                                     | تغییر نقش و فعال/غیر‌فعال‌سازی کاربر با actor، action، entity و metadata قبل/بعد؛ بدون رمز یا هش                                                           |
+| `Notification`                                 | اعلان درون‌برنامه‌ای Scoped به کاربر با نوع رویداد، تیکت مرتبط، payload کمینه و وضعیت خوانده‌شده                                                           |
+| `AuditLog`                                     | گزارش فقط‌خواندنی رویدادهای کاربر، تیکت و پیام با actor، action، entity و metadata امن؛ بدون رمز، هش، بدنه پیام یا IP                                      |
 | `SystemSetting`                                | تنظیمات کلید/مقدار JSON                                                                                                                                    |
 | `AuthProviderSetting`                          | پیکربندی provider پیامک؛ `configEncrypted` فقط ciphertext (AES-256-GCM در لایه اپلیکیشن)                                                                   |
 
@@ -118,6 +118,7 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 - در Docker، `prisma migrate deploy` از طریق سرویس `migrate` و پیش از شروع `app` اجرا می‌شود.
 - فاز ۵ هیچ migration جدیدی ندارد: جدول `AuditLog`، `User.role` و `User.isActive` از فاز ۲ وجود دارند. RBAC در کد پیاده‌سازی شده و به جدول Permission/RolePermission نیاز ندارد.
 - فاز ۷ نیز هیچ migration جدیدی ندارد: جدول‌های `TicketMessage`/`TicketAttachment`، enum `MessageType` و CHECK `TicketAttachment.size > 0` از migrationهای قبلی موجودند و فقط پوشه خصوصی پیوست‌ها و لایه اپلیکیشن اضافه شده‌اند.
+- فازهای ۸ و ۹ نیز migration جدیدی ندارند: جدول‌های `Notification` و `AuditLog` و ایندکس‌های آن‌ها از فاز ۲ موجودند و فقط منطق سرویس، صفحات و تست‌ها اضافه شده‌اند.
 
 ## ۷. Seed
 
@@ -137,8 +138,8 @@ Prisma نوع CHECK را مدل نمی‌کند؛ این قیدها در SQL mig
 ## ۹. محدودیت‌های فعلی
 
 - PostgreSQL فقط از طریق شبکه Docker و loopback میزبان در دسترس است؛ اتصال مستقیم از اینترنت وجود ندارد.
-- منطق auth، RBAC، مدیریت کاربران، هسته تیکت، مکالمه و پیوست اکنون از `User`، `AuditLog`، `Ticket`، `TicketHistory`، `TicketMessage` و `TicketAttachment` استفاده می‌کند.
+- منطق auth، RBAC، مدیریت کاربران، هسته تیکت، مکالمه، پیوست، داشبورد، اعلان‌ها و گزارش رویداد اکنون از `User`، `AuditLog`، `Ticket`، `TicketHistory`، `TicketMessage`، `TicketAttachment` و `Notification` استفاده می‌کند.
 - `TicketAttachment` فقط متادیتا نگه می‌دارد؛ بایت‌ها در volume خصوصی خارج از دیتابیس‌اند و حذف رکورد/تیکت به‌تنهایی فایل فیزیکی را پاک نمی‌کند. فاز ۷ فایل‌های ناقص ناشی از خطای ذخیره/DB را در همان درخواست پاک می‌کند، اما سیاست حذف/پیرایش دائمی تیکت و پیوست هنوز پیاده‌سازی نشده است.
-- `AuditLog` فقط برای تغییر نقش و وضعیت کاربر نوشته می‌شود؛ UI یا مدیریت Audit Log وجود ندارد. فازهای ۶ و ۷ هیچ Audit Log جدیدی نمی‌نویسند.
-- جدول `Notification` هنوز توسط هیچ جریانی نوشته نمی‌شود؛ فاز ۷ برای پیام یا پیوست اعلان نمی‌سازد.
+- `AuditLog` برای ایجاد/تغییرهای تیکت، پاسخ عمومی، یادداشت داخلی، تغییر هویت و تغییر نقش/وضعیت کاربر در همان تراکنش نوشته می‌شود. صفحه `/admin/audit` فقط‌خواندنی است و فقط برای `ADMIN` (`audit.read`) در دسترس است؛ IP ذخیره نمی‌شود و داده حساس/بدنه پیام در metadata نیست.
+- `Notification` فقط برای واگذاری تیکت، پاسخ عمومی، تغییر وضعیت و تغییر اولویت نوشته می‌شود؛ ایجاد تیکت، تغییر دسته‌بندی و یادداشت داخلی اعلان نمی‌سازند. اعلان‌ها سمت کاربر و در تراکنش همان mutation ساخته/خوانده می‌شوند و payload کمینه (شماره تیکت) دارند.
 - backup خودکار در Compose تعریف نشده است؛ پشتیبان‌گیری دستی دیتابیس و volume پیوست‌ها در راهنمای کاربر توضیح داده شده است.

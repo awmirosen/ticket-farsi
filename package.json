@@ -22,12 +22,14 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "admin:create": "node --import tsx scripts/create-admin.ts",
-    "test": "node --import tsx scripts/run-tests.ts tests/auth/auth.test.ts tests/rbac/rbac.test.ts tests/tickets/tickets.test.ts tests/messages/messages.test.ts tests/dashboard/dashboard.test.ts",
+    "test": "node --import tsx scripts/run-tests.ts tests/auth/auth.test.ts tests/rbac/rbac.test.ts tests/tickets/tickets.test.ts tests/messages/messages.test.ts tests/dashboard/dashboard.test.ts tests/notifications/notifications.test.ts tests/audit/audit.test.ts",
     "test:auth": "node --import tsx scripts/run-tests.ts tests/auth/auth.test.ts",
     "test:rbac": "node --import tsx scripts/run-tests.ts tests/rbac/rbac.test.ts",
     "test:tickets": "node --import tsx scripts/run-tests.ts tests/tickets/tickets.test.ts",
     "test:messages": "node --import tsx scripts/run-tests.ts tests/messages/messages.test.ts",
-    "test:dashboard": "node --import tsx scripts/run-tests.ts tests/dashboard/dashboard.test.ts"
+    "test:dashboard": "node --import tsx scripts/run-tests.ts tests/dashboard/dashboard.test.ts",
+    "test:notifications": "node --import tsx scripts/run-tests.ts tests/notifications/notifications.test.ts",
+    "test:audit": "node --import tsx scripts/run-tests.ts tests/audit/audit.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

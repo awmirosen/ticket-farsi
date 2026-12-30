@@ -7,7 +7,6 @@ import {
 } from "@/lib/auth/authorization";
 import { can, PERMISSIONS, type Permission } from "@/lib/auth/permissions";
 import type { Viewer } from "@/lib/auth/viewer";
-import { prisma } from "@/lib/db";
 import {
   TransactionConflictError,
   isTransactionWriteConflict,
@@ -226,7 +225,7 @@ export async function updateUserIdentity(
   assertCan(actor, PERMISSIONS.USERS_UPDATE_IDENTITY);
 
   try {
-    return await prisma.$transaction(async (tx) => {
+    return await runUserManagementTransaction(async (tx) => {
       await assertActorPermission(tx, actor.id, PERMISSIONS.USERS_UPDATE_IDENTITY);
 
       const target = await findAdminUserByIdWithClient(tx, userId);
@@ -234,7 +233,32 @@ export async function updateUserIdentity(
         throw new UserManagementError("NOT_FOUND");
       }
 
-      return updateAdminUserIdentityWithClient(tx, userId, input);
+      const changedFields: Array<"name" | "email" | "phone"> = [];
+      if (target.name !== input.name) {
+        changedFields.push("name");
+      }
+      if (target.email !== input.email) {
+        changedFields.push("email");
+      }
+      if (target.phone !== input.phone) {
+        changedFields.push("phone");
+      }
+
+      if (changedFields.length === 0) {
+        return target;
+      }
+
+      const updated = await updateAdminUserIdentityWithClient(tx, userId, input);
+
+      await createAuditLog(tx, {
+        actorId: actor.id,
+        action: AUDIT_ACTIONS.USER_IDENTITY_UPDATED,
+        entityType: AUDIT_ENTITY_TYPES.USER,
+        entityId: userId,
+        metadata: { changedFields },
+      });
+
+      return updated;
     });
   } catch (error) {
     if (isKnownPrismaError(error, "P2002")) {

@@ -8,7 +8,10 @@ import {
 import { can, PERMISSIONS, type Permission } from "@/lib/auth/permissions";
 import type { Viewer } from "@/lib/auth/viewer";
 import { TransactionConflictError, runSerializableTransaction } from "@/lib/db/transactions";
+import { notificationRecipients } from "@/lib/notifications/recipients";
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, createAuditLog } from "@/lib/repositories/audit-log";
 import { listTicketMessagesForViewer, type TicketMessageRecord } from "@/lib/repositories/messages";
+import { createNotificationsWithClient } from "@/lib/repositories/notifications";
 import {
   allocateTicketNumber,
   createTicketHistoryWithClient,
@@ -286,6 +289,19 @@ export async function createTicket(
       },
     });
 
+    await createAuditLog(tx, {
+      actorId: actor.id,
+      action: AUDIT_ACTIONS.TICKET_CREATED,
+      entityType: AUDIT_ENTITY_TYPES.TICKET,
+      entityId: ticket.id,
+      metadata: {
+        number: ticket.number,
+        status: "OPEN",
+        priority: "MEDIUM",
+        categoryId: category.id,
+      },
+    });
+
     return ticket;
   });
 }
@@ -447,6 +463,28 @@ export async function changeTicketStatus(
       toValue: targetStatus,
     });
 
+    await createAuditLog(tx, {
+      actorId: actor.id,
+      action: AUDIT_ACTIONS.TICKET_STATUS_CHANGED,
+      entityType: AUDIT_ENTITY_TYPES.TICKET,
+      entityId: ticket.id,
+      metadata: {
+        fromStatus: ticket.status,
+        toStatus: targetStatus,
+      },
+    });
+
+    const recipients = notificationRecipients([ticket.creatorId, ticket.assigneeId], actor.id);
+    await createNotificationsWithClient(
+      tx,
+      recipients.map((userId) => ({
+        userId,
+        type: "STATUS_CHANGED",
+        ticketId: ticket.id,
+        payload: { ticketNumber: ticket.number },
+      })),
+    );
+
     return updated;
   });
 }
@@ -487,6 +525,28 @@ export async function changeTicketPriority(
       fromValue: ticket.priority,
       toValue: targetPriority,
     });
+
+    await createAuditLog(tx, {
+      actorId: actor.id,
+      action: AUDIT_ACTIONS.TICKET_PRIORITY_CHANGED,
+      entityType: AUDIT_ENTITY_TYPES.TICKET,
+      entityId: ticket.id,
+      metadata: {
+        fromPriority: ticket.priority,
+        toPriority: targetPriority,
+      },
+    });
+
+    const recipients = notificationRecipients([ticket.creatorId, ticket.assigneeId], actor.id);
+    await createNotificationsWithClient(
+      tx,
+      recipients.map((userId) => ({
+        userId,
+        type: "PRIORITY_CHANGED",
+        ticketId: ticket.id,
+        payload: { ticketNumber: ticket.number },
+      })),
+    );
 
     return updated;
   });
@@ -532,6 +592,17 @@ export async function changeTicketCategory(
       action: TICKET_HISTORY_ACTIONS.TICKET_CATEGORY_CHANGED,
       fromValue: ticket.categoryId,
       toValue: category.id,
+    });
+
+    await createAuditLog(tx, {
+      actorId: actor.id,
+      action: AUDIT_ACTIONS.TICKET_CATEGORY_CHANGED,
+      entityType: AUDIT_ENTITY_TYPES.TICKET,
+      entityId: ticket.id,
+      metadata: {
+        fromCategoryId: ticket.categoryId,
+        toCategoryId: category.id,
+      },
     });
 
     return updated;
@@ -586,6 +657,28 @@ export async function assignTicket(
       fromValue: ticket.assigneeId,
       toValue: targetAssigneeId,
     });
+
+    await createAuditLog(tx, {
+      actorId: actor.id,
+      action: AUDIT_ACTIONS.TICKET_ASSIGNED,
+      entityType: AUDIT_ENTITY_TYPES.TICKET,
+      entityId: ticket.id,
+      metadata: {
+        fromAssigneeId: ticket.assigneeId,
+        toAssigneeId: targetAssigneeId,
+      },
+    });
+
+    const recipients = notificationRecipients(targetAssigneeId ? [targetAssigneeId] : [], actor.id);
+    await createNotificationsWithClient(
+      tx,
+      recipients.map((userId) => ({
+        userId,
+        type: "TICKET_ASSIGNED",
+        ticketId: ticket.id,
+        payload: { ticketNumber: ticket.number },
+      })),
+    );
 
     return updated;
   });

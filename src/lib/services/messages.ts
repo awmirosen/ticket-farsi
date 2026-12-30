@@ -14,6 +14,8 @@ import {
 import { can, PERMISSIONS, type Permission } from "@/lib/auth/permissions";
 import type { Viewer } from "@/lib/auth/viewer";
 import { TransactionConflictError, runSerializableTransaction } from "@/lib/db/transactions";
+import { notificationRecipients } from "@/lib/notifications/recipients";
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, createAuditLog } from "@/lib/repositories/audit-log";
 import {
   countMessageAttachments,
   countMessageAttachmentsWithClient,
@@ -29,6 +31,7 @@ import {
   type TicketMessageMutationRecord,
   type TicketMessageRecord,
 } from "@/lib/repositories/messages";
+import { createNotificationsWithClient } from "@/lib/repositories/notifications";
 import {
   findTicketActorById,
   findTicketActorWithClient,
@@ -173,12 +176,42 @@ async function createMessageByType(
       throw new TicketError("TICKET_CLOSED");
     }
 
-    return createTicketMessageWithClient(tx, {
+    const message = await createTicketMessageWithClient(tx, {
       ticketId: ticket.id,
       authorId: dbActor.id,
       body,
       type,
     });
+
+    await createAuditLog(tx, {
+      actorId: dbActor.id,
+      action:
+        type === "PUBLIC"
+          ? AUDIT_ACTIONS.PUBLIC_REPLY_CREATED
+          : AUDIT_ACTIONS.INTERNAL_NOTE_CREATED,
+      entityType: AUDIT_ENTITY_TYPES.TICKET_MESSAGE,
+      entityId: message.id,
+      metadata: {
+        ticketId: ticket.id,
+        messageId: message.id,
+        messageType: type,
+      },
+    });
+
+    if (type === "PUBLIC") {
+      const recipients = notificationRecipients([ticket.creatorId, ticket.assigneeId], dbActor.id);
+      await createNotificationsWithClient(
+        tx,
+        recipients.map((userId) => ({
+          userId,
+          type: "NEW_REPLY",
+          ticketId: ticket.id,
+          payload: { ticketNumber: ticket.number },
+        })),
+      );
+    }
+
+    return message;
   });
 }
 

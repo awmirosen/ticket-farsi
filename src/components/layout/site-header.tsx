@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import type { Dictionary, Locale } from "@/i18n/config";
 import { PERMISSIONS, can } from "@/lib/auth/permissions";
 import { getViewer } from "@/lib/auth/session";
+import { getUnreadNotificationCount } from "@/lib/services/notifications";
 
 type SiteHeaderProps = {
   locale: Locale;
@@ -14,6 +15,9 @@ type SiteHeaderProps = {
 
 export async function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
   const viewer = await getViewer();
+  const unreadNotifications = viewer ? await getUnreadNotificationCount(viewer) : 0;
+  const formatCount = (value: number) =>
+    new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US").format(value);
 
   return (
     <header className="border-b border-border bg-surface/80 backdrop-blur">
@@ -50,12 +54,41 @@ export async function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
               {dictionary.tickets.nav.tickets}
             </Link>
           ) : null}
+          {viewer ? (
+            <Link
+              href="/notifications"
+              title={
+                unreadNotifications > 0
+                  ? dictionary.notifications.unreadCount.replace(
+                      "{count}",
+                      formatCount(unreadNotifications),
+                    )
+                  : undefined
+              }
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              {dictionary.notifications.nav.notifications}
+              {unreadNotifications > 0 ? (
+                <span className="rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums">
+                  {formatCount(unreadNotifications)}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
           {viewer && can(viewer.role, PERMISSIONS.USERS_READ) ? (
             <Link
               href="/admin/users"
               className="rounded-full px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
             >
               {dictionary.admin.nav.users}
+            </Link>
+          ) : null}
+          {viewer && can(viewer.role, PERMISSIONS.AUDIT_READ) ? (
+            <Link
+              href="/admin/audit"
+              className="rounded-full px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              {dictionary.admin.nav.audit}
             </Link>
           ) : null}
           <LocaleSwitcher locale={locale} label={dictionary.common.selectLanguage} />
