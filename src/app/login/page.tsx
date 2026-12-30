@@ -8,7 +8,7 @@ import { getLocale } from "@/i18n/server";
 export default async function LoginPage() {
   const viewer = await getViewer();
   if (viewer) {
-    redirect("/");
+    redirect("/dashboard");
   }
 
   const locale = await getLocale();

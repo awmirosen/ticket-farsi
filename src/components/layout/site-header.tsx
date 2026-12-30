@@ -32,6 +32,14 @@ export async function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
         </Link>
 
         <div className="flex items-center gap-2">
+          {viewer ? (
+            <Link
+              href="/dashboard"
+              className="rounded-full px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              {dictionary.dashboard.nav.dashboard}
+            </Link>
+          ) : null}
           {viewer &&
           (can(viewer.role, PERMISSIONS.TICKETS_READ_OWN) ||
             can(viewer.role, PERMISSIONS.TICKETS_READ_ALL)) ? (

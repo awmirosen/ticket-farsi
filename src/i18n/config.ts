@@ -51,6 +51,44 @@ const fa = {
     health: "بررسی سلامت سرویس",
     note: "اعلان‌ها و رابط Audit Log هنوز فعال نیستند.",
   },
+  dashboard: {
+    nav: {
+      dashboard: "داشبورد",
+    },
+    title: "داشبورد",
+    description: "نمای کلی تیکت‌ها، حجم کاری و وضعیت سامانه.",
+    roleSummary: "نقش شما: {role}",
+    descriptions: {
+      USER: "خلاصه تیکت‌های خودتان و وضعیت آن‌ها.",
+      SUPPORT_AGENT: "تیکت‌های واگذارشده به شما و حجم کاری سامانه.",
+      ADMIN: "نمای کلی تیکت‌ها و کاربران سامانه.",
+    },
+    sections: {
+      myTickets: "تیکت‌های من بر اساس وضعیت",
+      assignedToMe: "تیکت‌های واگذارشده به من",
+      systemWorkload: "حجم کاری سامانه",
+      userSummary: "نمای کلی کاربران",
+      recentTickets: "تیکت‌های اخیر من",
+      recentAssignedTickets: "تیکت‌های اخیر واگذارشده به من",
+      recentAllTickets: "تیکت‌های اخیر سامانه",
+    },
+    cards: {
+      unassignedActive: "تیکت‌های فعال بدون کارشناس",
+      usersTotal: "کل کاربران",
+      usersActive: "کاربران فعال",
+      usersInactive: "کاربران غیرفعال",
+    },
+    links: {
+      allTickets: "مشاهده همه تیکت‌ها",
+      createTicket: "ایجاد تیکت",
+      allUsers: "مدیریت کاربران",
+    },
+    empty: {
+      recentTickets: "هنوز تیکتی ثبت نشده است.",
+      recentAssignedTickets: "تیکتی به شما واگذار نشده است.",
+      recentAllTickets: "هنوز تیکتی در سامانه ثبت نشده است.",
+    },
+  },
   auth: {
     title: "ورود به حساب",
     description: "برای ادامه وارد شوید.",
@@ -393,6 +431,44 @@ const en: Dictionary = {
     },
     health: "Check service health",
     note: "Notifications and the audit log UI are not available yet.",
+  },
+  dashboard: {
+    nav: {
+      dashboard: "Dashboard",
+    },
+    title: "Dashboard",
+    description: "Overview of tickets, workload and system status.",
+    roleSummary: "Your role: {role}",
+    descriptions: {
+      USER: "A summary of your tickets and their statuses.",
+      SUPPORT_AGENT: "Tickets assigned to you and the system workload.",
+      ADMIN: "System-wide overview of tickets and users.",
+    },
+    sections: {
+      myTickets: "My tickets by status",
+      assignedToMe: "Tickets assigned to me",
+      systemWorkload: "System workload",
+      userSummary: "User overview",
+      recentTickets: "My recent tickets",
+      recentAssignedTickets: "My recent assigned tickets",
+      recentAllTickets: "Recent system tickets",
+    },
+    cards: {
+      unassignedActive: "Active unassigned tickets",
+      usersTotal: "Total users",
+      usersActive: "Active users",
+      usersInactive: "Inactive users",
+    },
+    links: {
+      allTickets: "View all tickets",
+      createTicket: "Create ticket",
+      allUsers: "Manage users",
+    },
+    empty: {
+      recentTickets: "No tickets have been created yet.",
+      recentAssignedTickets: "No tickets have been assigned to you.",
+      recentAllTickets: "No tickets have been created in the system yet.",
+    },
   },
   auth: {
     title: "Sign in",

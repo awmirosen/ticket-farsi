@@ -23,7 +23,7 @@ export function LoginForm({ dictionary }: { dictionary: Dictionary["auth"] }) {
   const [notice, setNotice] = useState<string | null>(null);
 
   function finish() {
-    router.replace("/");
+    router.replace("/dashboard");
     router.refresh();
   }
 
