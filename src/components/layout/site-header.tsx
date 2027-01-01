@@ -83,6 +83,14 @@ export async function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
               {dictionary.admin.nav.users}
             </Link>
           ) : null}
+          {viewer && can(viewer.role, PERMISSIONS.SETTINGS_READ) ? (
+            <Link
+              href="/admin/settings"
+              className="rounded-full px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              {dictionary.admin.nav.settings}
+            </Link>
+          ) : null}
           {viewer && can(viewer.role, PERMISSIONS.AUDIT_READ) ? (
             <Link
               href="/admin/audit"

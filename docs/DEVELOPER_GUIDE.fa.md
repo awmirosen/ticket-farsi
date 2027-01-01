@@ -1,8 +1,8 @@
 # راهنمای توسعه‌دهنده TICKETFARSI
 
-نسخه مستند: پایان فاز ۷ + داکر‌سازی مستقل
+نسخه مستند: پایان فاز ۱۰ + داکر‌سازی مستقل
 مخاطب: توسعه‌دهندگان، اپراتورها و نگهدارندگان پروژه
-وضعیت: پایه پروژه، دیتابیس، رابط دوزبانه، احراز هویت، RBAC، مدیریت کاربران، هسته تیکت، مکالمه، پیوست خصوصی، داشبوردها، اعلان‌های درون‌برنامه‌ای، گزارش رویداد فقط‌خواندنی برای مدیران و اجرای کامل با Docker Compose پیاده‌سازی شده‌اند.
+وضعیت: پایه پروژه، دیتابیس، رابط دوزبانه، احراز هویت، RBAC، مدیریت کاربران، هسته تیکت، مکالمه، پیوست خصوصی، داشبوردها، اعلان‌های درون‌برنامه‌ای، گزارش رویداد فقط‌خواندنی برای مدیران، تنظیمات مدیر (اولویت پیش‌فرض تیکت، محدودیت‌های پیوست و کلیدهای اعلان) و اجرای کامل با Docker Compose پیاده‌سازی شده‌اند.
 
 این سند راهنمای فنی پروژه است. برای راهنمای کاربران و مراحل استفاده روزمره، [`USER_GUIDE.fa.md`](./USER_GUIDE.fa.md) را ببینید.
 
@@ -30,7 +30,7 @@
 
 TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router است. بک‌اند جداگانه‌ای وجود ندارد؛ Route Handlerها و Server Componentها در همان پروژه Next.js اجرا می‌شوند.
 
-در پایان فاز ۹ این بخش‌ها وجود دارند:
+در پایان فاز ۱۰ این بخش‌ها وجود دارند:
 
 - رابط فارسی/انگلیسی با RTL/LTR و تم روشن/تاریک.
 - صفحه اصلی، سربرگ، فوتر، صفحه ورود و صفحه ۴۰۳.
@@ -48,22 +48,24 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 - پیوست امن: اعتبارسنجی امضا/محتوای واقعی، پاک‌سازی نام، نام ذخیره‌سازی مات، حجم/تعداد محدود، ذخیره در `AttachmentStorage` خصوصی و دانلود فقط با مجوز.
 - اعلان درون‌برنامه‌ای کاربرمحور با شمارنده خوانده‌نشده، صفحه `/notifications` و علامت‌گذاری خوانده‌شده idempotent.
 - گزارش رویداد فقط‌خواندنی برای مدیران در `/admin/audit` با صفحه‌بندی ساده و مجوز صریح `audit.read`.
+- صفحه `/admin/settings` برای مدیران با مجوزهای `settings.read` و `settings.update`: اولویت پیش‌فرض تیکت‌های جدید، محدودیت‌های پیوست و چهار کلید مستقل اعلان درون‌برنامه‌ای؛ ذخیره‌ی اتمیک و نسخه‌دار در `SystemSetting` با کلید `helpdesk.settings` و ثبت `SETTINGS_UPDATED` در گزارش رویداد.
 - اسکریپت یک‌باره‌ی `admin:create` برای ساخت اولین مدیر.
-- تست‌های خودکار احراز هویت، RBAC، تیکت، مکالمه/پیوست، داشبورد، اعلان و گزارش رویداد.
+- تست‌های خودکار احراز هویت، RBAC، تیکت، مکالمه/پیوست، داشبورد، اعلان، گزارش رویداد و تنظیمات مدیر.
 - Dockerfile چندمرحله‌ای با اجرای non-root و image تولیدی standalone.
 - Docker Compose با سرویس‌های `db`، `migrate` و `app`، healthcheck و volumeهای ماندگار `pgdata` و `uploads`.
 
-در پایان فاز ۹ این بخش‌ها **وجود ندارند**:
+در پایان فاز ۱۰ این بخش‌ها **وجود ندارند**:
 
 - ثبت‌نام و ساخت کاربر توسط مدیر.
 - بازیابی یا تغییر رمز عبور.
 - جست‌وجوی متنی تیکت‌ها.
 - ارسال واقعی OTP با ایمیل یا پیامک.
-- ارسال اعلان با ایمیل/پوش/real-time یا تنظیمات پیشرفته اعلان.
+- ارسال اعلان با ایمیل/پوش/real-time، تنظیمات ارائه‌دهنده‌ی پیام و ترجیحات اعلان هر کاربر.
 - ویرایش/حذف گزارش رویداد یا ثبت IP.
 - نقش سفارشی یا جدول Permission دیتابیسی.
+- پیکربندی SMTP/SMS، رمزنگاری اعتبارنامه‌ها، برندینگ، زبان/تم/منطقه زمانی پیش‌فرض، مدیریت دسته‌بندی/وضعیت سفارشی و شماره‌گذاری تیکت از پنل مدیر.
 
-جداول `Notification`، `AuditLog`، `TicketMessage` و `TicketAttachment` همگی استفاده می‌شوند.
+جداول `Notification`، `AuditLog`، `TicketMessage`، `TicketAttachment` و `SystemSetting` همگی استفاده می‌شوند.
 
 ---
 
@@ -156,6 +158,8 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 │  │  ├─ admin/users/[id]/loading.tsx / error.tsx
 │  │  ├─ admin/audit/page.tsx  گزارش رویداد فقط‌خواندنی (فقط مدیر)
 │  │  ├─ admin/audit/loading.tsx / error.tsx
+│  │  ├─ admin/settings/page.tsx  تنظیمات مدیر (فقط مدیر)
+│  │  ├─ admin/settings/loading.tsx / error.tsx
 │  │  ├─ notifications/page.tsx اعلان‌های درون‌برنامه‌ای کاربر
 │  │  ├─ tickets/page.tsx      فهرست و فیلتر تیکت‌ها
 │  │  ├─ tickets/new/page.tsx  ایجاد تیکت
@@ -174,9 +178,10 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 │  │  ├─ admin-users.ts        Server Actionهای مدیریت کاربر
 │  │  ├─ tickets.ts            Server Actionهای ایجاد و مدیریت تیکت
 │  │  ├─ messages.ts           Server Actionهای پاسخ عمومی و یادداشت داخلی
-│  │  └─ notifications.ts      Server Actionهای خواندن اعلان‌ها
+│  │  ├─ notifications.ts      Server Actionهای خواندن اعلان‌ها
+│  │  └─ settings.ts           Server Action ذخیره تنظیمات مدیر
 │  ├─ components/
-│  │  ├─ admin/                فرم‌های کاربر، خطای مسیر و وضعیت بارگذاری
+│  │  ├─ admin/                فرم‌های کاربر و تنظیمات، خطای مسیر و وضعیت بارگذاری
 │  │  ├─ auth/                 فرم ورود و منوی حساب
 │  │  ├─ layout/               سربرگ، زبان، تم
 │  │  ├─ notifications/        دکمه‌های خواندن اعلان
@@ -189,8 +194,9 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 │  │  ├─ db/                   helper تراکنش Serializable
 │  │  ├─ notifications/        منطق گیرندگان اعلان
 │  │  ├─ otp/                  سرویس OTP و لایه ارسال
-│  │  ├─ repositories/         دسترسی داده
-│  │  ├─ services/             قوانین کاربر، تیکت، پیام/پیوست و تراکنش
+│  │  ├─ settings/             قرارداد و پیش‌فرض‌های تنظیمات مدیر
+│  │  ├─ repositories/         دسترسی داده (از جمله settings.ts برای خواندن/نوشتن امن SystemSetting)
+│  │  ├─ services/             قوانین کاربر، تیکت، پیام/پیوست، تنظیمات و تراکنش
 │  │  ├─ security/             rate limit
 │  │  ├─ tickets/              شماره، وضعیت، تاریخچه و نمایش دسته‌بندی
 │  │  ├─ validation/           اسکیماهای Zod
@@ -210,6 +216,7 @@ TICKETFARSI یک اپلیکیشن full-stack مبتنی بر Next.js App Router 
 │  ├─ dashboard/dashboard.test.ts
 │  ├─ notifications/notifications.test.ts
 │  ├─ audit/audit.test.ts
+│  ├─ settings/settings.test.ts
 │  └─ support/test-database.ts محافظ ضد اجرای تست روی دیتابیس برنامه
 ├─ docker-compose.yml
 ├─ Dockerfile
@@ -402,7 +409,20 @@ npm run start -- --port 3001
 - `.env.example` فقط placeholder دارد و نباید secret واقعی در آن نوشته شود.
 - `POSTGRES_PASSWORD` پیش‌فرض فقط برای توسعه محلی است.
 
-### ۶.۲. متغیرهای SMTP
+### ۶.۲. تنظیمات مدیر در برابر متغیرهای محیطی (فاز ۱۰)
+
+صفحه `/admin/settings` فقط برای نقش `ADMIN` (با مجوزهای صریح `settings.read` و `settings.update`) در دسترس است و این تنظیمات را در `SystemSetting` با کلید `helpdesk.settings` نگه می‌دارد:
+
+- `ticketDefaultPriority`: یکی از `LOW`/`MEDIUM`/`HIGH`/`URGENT` با پیش‌فرض `MEDIUM`؛ فقط در ایجاد تیکت‌های جدید استفاده می‌شود.
+- `attachmentMaxFileSizeMb`: عدد صحیح ۱ تا ۲۰ با پیش‌فرض ۱۰؛ سقف سخت ۲۰ مگابایت.
+- `attachmentMaxPerMessage`: عدد صحیح ۱ تا ۱۰ با پیش‌فرض ۵؛ سقف سخت ۱۰ پیوست.
+- `notifications.ticketAssigned`، `notifications.publicReply`، `notifications.statusChanged` و `notifications.priorityChanged`: همه boolean و پیش‌فرض `true`.
+
+این مقادیر در `.env` نیستند، با برنامه اجرا نمی‌شوند و تغییرشان نیازی به restart ندارد. ذخیره‌سازی با Zod strict، مجوزگذاری، بازبینی actor دیتابیسی داخل تراکنش `Serializable`، توکن نسخه (`version`) برای رد ارسال کهنه، و ثبت یک `SETTINGS_UPDATED` با metadata فقط شامل نام فیلدهای تغییر‌یافته انجام می‌شود. در `CONFLICT`، آخرین نسخه‌ی ذخیره‌شده به فرم برگردانده می‌شود تا مدیر بدون تازه‌کردن دستی صفحه دوباره ذخیره کند. مقادیر ذخیره‌شده‌ی خراب/ناقص هنگام خواندن به پیش‌فرض امن برمی‌گردند و اولین ذخیره‌ی معتبر، حتی اگر مقادیر مؤثر برابر پیش‌فرض باشند، payload را با ساختار درست ترمیم می‌کند، `version` را افزایش می‌دهد و audit می‌سازد. no-op فقط وقتی رخ می‌دهد که payload ذخیره‌شده سالم باشد و هیچ فیلدی تغییر نکند. افزایش `version` در سقف `Number.MAX_SAFE_INTEGER` متوقف می‌شود و خطای `VERSION_EXHAUSTED` بدون هیچ نوشتن یا audit برمی‌گردد. هیچ کلید دلخواه یا مسیر ذخیره‌سازی از کلاینت پذیرفته نمی‌شود.
+
+در مقابل، پیکربندی زیرساختی و رازها فقط از متغیرهای محیطی خوانده می‌شوند و در دیتابیس یا پنل مدیر قابل مشاهده/ویرایش نیستند: `AUTH_SECRET`، `OTP_PEPPER`، `POSTGRES_PASSWORD`، `DATABASE_URL`، `ATTACHMENT_STORAGE_DIR` و متغیرهای آینده‌ی SMTP/SMS. `ATTACHMENT_STORAGE_DIR` مسیر فیزیکی فایل‌ها را تعیین می‌کند و تنظیمات پیوست فقط سقف حجم/تعداد را تغییر می‌دهند، نه مسیر یا نام ذخیره‌سازی را.
+
+### ۶.۳. متغیرهای SMTP
 
 در `.env.example` این متغیرها به‌صورت کامنت وجود دارند:
 
@@ -480,7 +500,7 @@ Schema فعلی ۱۵ مدل و ۷ enum دارد:
 | `TicketHistory`             | تاریخچه append-only ایجاد، واگذاری، وضعیت، اولویت و دسته‌بندی                     |
 | `Notification`              | اعلان درون‌برنامه‌ای کاربر با نوع رویداد، تیکت، payload کمینه و وضعیت خوانده‌شده  |
 | `AuditLog`                  | گزارش فقط‌خواندنی رویدادهای کاربر/تیکت/پیام با actor، action و metadata امن       |
-| `SystemSetting`             | تنظیمات کلید/مقدار JSON                                                           |
+| `SystemSetting`             | تنظیمات کلید/مقدار JSON؛ فاز ۱۰: کلید `helpdesk.settings` با payload نسخه‌دار     |
 | `AuthProviderSetting`       | تنظیمات provider پیامک؛ منطق ندارد                                                |
 
 Enumها: `Role`، `TicketStatus`، `TicketPriority`، `MessageType`، `OtpChannel`، `OtpPurpose`، `NotificationType`.
@@ -504,6 +524,8 @@ Enumها: `Role`، `TicketStatus`، `TicketPriority`، `MessageType`، `OtpChann
 - `TicketNumberCounter.lastNumber <= 999999`
 
 این قیدها در SQL هستند چون Prisma نوع CHECK را مدل نمی‌کند.
+
+فاز ۱۰ migration جدیدی ندارد: جدول `SystemSetting` از migration اولیه موجود است و فقط کلید `helpdesk.settings` در آن استفاده می‌شود. مقادیر JSON در لایه اپلیکیشن اعتبارسنجی و در خواندن به‌صورت فیلد‌به‌فیلد به پیش‌فرض امن برمی‌گردند؛ محدودیت‌های پیوست (۱ تا ۲۰ مگابایت و ۱ تا ۱۰ پیوست) در اپلیکیشن اعمال می‌شوند، نه با CHECK دیتابیس.
 
 ### ۷.۵. Seed
 
@@ -671,7 +693,8 @@ export function isOtpDeliveryConfigured(): boolean {
 - Rate limitها پاک‌سازی خودکار ندارند.
 - OTP ارسال نمی‌شود.
 - گزارش رویداد در `/admin/audit` فقط‌خواندنی و مخصوص مدیران است؛ ویرایش/حذف، فیلتر پیشرفته و ثبت IP وجود ندارد.
-- اعلان‌ها فقط درون‌برنامه‌ای‌اند؛ ارسال ایمیل/پوش/real-time و ترجیحات پیشرفته وجود ندارد.
+- اعلان‌ها فقط درون‌برنامه‌ای‌اند؛ ارسال ایمیل/پوش/real-time و ترجیحات شخصی کاربر وجود ندارد. مدیر می‌تواند چهار کلید اعلان درون‌برنامه‌ای را در `/admin/settings` روشن یا خاموش کند.
+- `/admin/settings` فقط تنظیمات تعریف‌شده‌ی فاز ۱۰ را مدیریت می‌کند؛ رازها، SMTP/SMS، رمزنگاری اعتبارنامه‌ها، برندینگ، زبان/منطقه زمانی، دسته‌بندی/وضعیت سفارشی و ترجیحات کاربر در آن نیستند.
 
 ### ۸.۹. RBAC و مدیریت کاربران (فاز ۵)
 
@@ -687,6 +710,11 @@ export function isOtpDeliveryConfigured(): boolean {
 - `src/lib/repositories/audit-log.ts` — کاتالوگ typed، نوشتن Audit Log در تراکنش و خواندن صفحه‌بندی‌شده بدون IP.
 - `src/lib/repositories/notifications.ts` و `src/lib/services/notifications.ts` — نوشتن اعلان در تراکنش و خواندن/شمارش/علامت‌گذاری کاربرمحور با بازبینی actor.
 - `src/lib/services/audit.ts` — سرویس فقط‌خواندنی گزارش رویداد با مجوز `audit.read`.
+- `src/lib/settings/defaults.ts` — کلید `helpdesk.settings`، پیش‌فرض‌ها و محدوده‌های معتبر.
+- `src/lib/validation/settings.ts` — اسکیمای strict ذخیره‌سازی، خواننده‌ی FormData و کدهای خطای فیلد.
+- `src/lib/repositories/settings.ts` — خواندن مقاوم JSON ذخیره‌شده، نوشتن `upsert` در تراکنش و خواندن actor دیتابیسی.
+- `src/lib/services/settings.ts` — مجوزها، تراکنش `Serializable`، بررسی نسخه، no-op و ثبت یک audit اتمیک.
+- `src/actions/settings.ts` — Server Action ذخیره‌ی تنظیمات با بازبینی مجوز و revalidatePath.
 - `src/lib/validation/admin-users.ts` — اسکیماهای Zod با `.strict()` و پارس امن query.
 - `src/actions/admin-users.ts` — Server Actionهای ویرایش هویت، نقش و وضعیت.
 - `scripts/create-admin.ts` — Bootstrap اولین مدیر.
@@ -697,7 +725,7 @@ export function isOtpDeliveryConfigured(): boolean {
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `USER`          | `tickets.create`, `tickets.readOwn`, `messages.readPublic`, `messages.createPublic`؛ بدون دسترسی داخلی و مدیریتی                                                                                             |
 | `SUPPORT_AGENT` | `tickets.create`, `tickets.readOwn`, `tickets.readAll`, `tickets.assign`, `tickets.changeStatus`, `tickets.changePriority`, `tickets.changeCategory` و چهار مجوز `messages.*`؛ بدون دسترسی به مدیریت کاربران |
-| `ADMIN`         | همه مجوزهای صریح کاربران، تیکت‌ها و پیام‌ها                                                                                                                                                                  |
+| `ADMIN`         | همه مجوزهای صریح کاربران، تیکت‌ها، پیام‌ها و تنظیمات (`settings.read`، `settings.update`)                                                                                                                    |
 
 هیچ wildcard یا مجوز `*` وجود ندارد. افزودن مجوز جدید یعنی تغییر کد، نگاشت نقش و تست.
 
@@ -719,6 +747,7 @@ export function isOtpDeliveryConfigured(): boolean {
 - Audit Log برای تغییر نقش/وضعیت/هویت و همچنین ایجاد/تغییرهای تیکت و پیام‌ها در تراکنش همان تغییر نوشته می‌شود و actor، action، entity و metadata امن دارد؛ رمز، هش، بدنه پیام، داده هویتی و IP در آن نیست. خواندن گزارش فقط با `audit.read` و نقش فعلی `ADMIN` از دیتابیس مجاز است.
 - اعلان‌ها سمت سرور و در تراکنش همان mutation ساخته می‌شوند؛ گیرندگان از سازنده/کارشناس مسئول تعیین و actor حذف می‌شود. خواندن/شمارش/علامت‌گذاری با `userId` نشست و بازبینی actor از دیتابیس انجام می‌شود و payload فقط شماره تیکت دارد.
 - مجوز صریح `audit.read` فقط به `ADMIN` داده شده است؛ `/admin/audit` و لینک آن برای سایر نقش‌ها در دسترس نیست.
+- مجوزهای صریح `settings.read` و `settings.update` نیز فقط به `ADMIN` داده شده‌اند. صفحه `/admin/settings` با `requirePermissionForPage`، Server Action با `requirePermissionForAction` و سرویس‌ها با `assertCan` و بازبینی actor دیتابیسی داخل تراکنش محافظت می‌شوند؛ هیچ کلید/فیلد ناشناخته یا نقش/actor جعلی پذیرفته نمی‌شود.
 - Bootstrap با `admin:create` انجام می‌شود؛ Docker، migration و seed هیچ مدیر پیش‌فرضی نمی‌سازند.
 
 ---
@@ -739,17 +768,19 @@ export function isOtpDeliveryConfigured(): boolean {
 | `/tickets/[id]`     | Server Component + Client Form | پیاده‌سازی شده | جزئیات، تاریخچه و فرم‌های مدیریت؛ دسترسی غیرمجاز ۴۰۴                 |
 | `/notifications`    | Server Component + Client Form | پیاده‌سازی شده | اعلان‌های کاربر با صفحه‌بندی، شمارنده خوانده‌نشده، خواندن یکی/همه    |
 | `/admin/audit`      | Server Component               | پیاده‌سازی شده | گزارش رویداد فقط‌خواندنی و صفحه‌بندی‌شده؛ فقط `audit.read` (مدیر)    |
+| `/admin/settings`   | Server Component + Client Form | پیاده‌سازی شده | تنظیمات مدیر با `settings.read`/`settings.update` (فقط مدیر)         |
+| `/dashboard`        | Server Component               | پیاده‌سازی شده | داشبورد نقش‌محور با بازبینی actor دیتابیسی                           |
 | `/_not-found`       | داخلی Next.js                  | پیش‌فرض        | صفحه ۴۰۴ سفارشی ندارد                                                |
 
 ### ۹.۲. APIها
 
-| مسیر                             | متد      | وضعیت                       | توضیح                                                                                                                                                                                           |
-| -------------------------------- | -------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/api/health`                    | GET      | پیاده‌سازی شده              | فقط liveness؛ پاسخ `{"status":"ok"}`. دیتابیس را بررسی نمی‌کند                                                                                                                                  |
-| `/api/auth/[...nextauth]`        | GET/POST | پیاده‌سازی شده              | csrf، session، signin، signout، callbackها                                                                                                                                                      |
-| `/api/auth/otp/request`          | POST     | پیاده‌سازی شده اما غیر‌فعال | درخواست OTP؛ فعلاً `503 delivery_unavailable`                                                                                                                                                    |
-| `/api/messages/[id]/attachments` | POST     | پیاده‌سازی شده              | آپلود ۱ تا ۵ پیوست برای پیام قابل‌دسترس؛ فقط `multipart/form-data` با فیلد تکراری `files`؛ پاسخ `201` با متادیتا (بدون `storedName`)                                                            |
-| `/api/attachments/[id]`          | GET      | پیاده‌سازی شده              | دانلود با بررسی نشست، نقش/وضعیت actor، دسترسی تیکت و نوع پیام؛ `Content-Disposition: attachment`، `nosniff` و `Cache-Control: private, no-store`؛ پیوست داخلی/غیرقابل‌دسترس/ناموجود یکسان `404` |
+| مسیر                             | متد      | وضعیت                       | توضیح                                                                                                                                                                                                                                     |
+| -------------------------------- | -------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/health`                    | GET      | پیاده‌سازی شده              | فقط liveness؛ پاسخ `{"status":"ok"}`. دیتابیس را بررسی نمی‌کند                                                                                                                                                                            |
+| `/api/auth/[...nextauth]`        | GET/POST | پیاده‌سازی شده              | csrf، session، signin، signout، callbackها                                                                                                                                                                                                |
+| `/api/auth/otp/request`          | POST     | پیاده‌سازی شده اما غیر‌فعال | درخواست OTP؛ فعلاً `503 delivery_unavailable`                                                                                                                                                                                              |
+| `/api/messages/[id]/attachments` | POST     | پیاده‌سازی شده              | آپلود ۱ تا سقف مؤثر پیوست (پیش‌فرض ۵، قابل تنظیم ۱ تا ۱۰) برای پیام قابل‌دسترس؛ فقط `multipart/form-data` با فیلد تکراری `files` و رعایت سقف مؤثر هر فایل (پیش‌فرض ۱۰MB، قابل تنظیم ۱ تا ۲۰MB)؛ پاسخ `201` با متادیتا (بدون `storedName`) |
+| `/api/attachments/[id]`          | GET      | پیاده‌سازی شده              | دانلود با بررسی نشست، نقش/وضعیت actor، دسترسی تیکت و نوع پیام؛ `Content-Disposition: attachment`، `nosniff` و `Cache-Control: private, no-store`؛ پیوست داخلی/غیرقابل‌دسترس/ناموجود یکسان `404`                                           |
 
 ### ۹.۳. نکات API درخواست OTP
 
@@ -765,8 +796,6 @@ export function isOtpDeliveryConfigured(): boolean {
 
 این مسیرها هنوز وجود ندارند:
 
-- `/dashboard`
-- `/admin/settings`
 - `/register`
 - `/forgot-password`
 
@@ -889,30 +918,31 @@ React Hook Form و کتابخانه فرم اضافه نشده است. معما�
 
 ## ۱۱. اسکریپت‌ها و کنترل کیفیت
 
-| دستور                                 | کار                                       |
-| ------------------------------------- | ----------------------------------------- |
-| `npm run dev`                         | اجرای توسعه                               |
-| `npm run build`                       | build تولیدی                              |
-| `npm run start`                       | اجرای build                               |
-| `npm run lint`                        | ESLint                                    |
-| `npm run typecheck`                   | بررسی TypeScript                          |
-| `npm run format`                      | فرمت با Prettier                          |
-| `npm run format:check`                | بررسی فرمت                                |
-| `npm run test`                        | تست احراز هویت، RBAC، تیکت و مکالمه/پیوست |
-| `npm run test:auth`                   | تست احراز هویت                            |
-| `npm run test:rbac`                   | تست RBAC و مدیریت کاربران                 |
-| `npm run test:tickets`                | تست هسته تیکت                             |
-| `npm run test:messages`               | تست مکالمه، دسترسی و پیوست‌ها             |
-| `npm run admin:create`                | ساخت اولین مدیر                           |
-| `npm run db:generate`                 | تولید Prisma Client                       |
-| `npm run db:validate`                 | اعتبارسنجی schema                         |
-| `npm run db:deploy`                   | اعمال migrationها                         |
-| `npm run db:seed`                     | داده اولیه                                |
-| `npm run db:studio`                   | Prisma Studio                             |
-| `npm run db:migrate -- --name <name>` | migration جدید                            |
-| `docker compose up -d --build`        | اجرای کامل تولیدی                         |
-| `docker compose logs -f app`          | لاگ برنامه                                |
-| `docker compose run --rm migrate`     | migration و seed                          |
+| دستور                                 | کار                                                                     |
+| ------------------------------------- | ----------------------------------------------------------------------- |
+| `npm run dev`                         | اجرای توسعه                                                             |
+| `npm run build`                       | build تولیدی                                                            |
+| `npm run start`                       | اجرای build                                                             |
+| `npm run lint`                        | ESLint                                                                  |
+| `npm run typecheck`                   | بررسی TypeScript                                                        |
+| `npm run format`                      | فرمت با Prettier                                                        |
+| `npm run format:check`                | بررسی فرمت                                                              |
+| `npm run test`                        | تست احراز هویت، RBAC، تیکت، مکالمه/پیوست، اعلان، گزارش رویداد و تنظیمات |
+| `npm run test:auth`                   | تست احراز هویت                                                          |
+| `npm run test:rbac`                   | تست RBAC و مدیریت کاربران                                               |
+| `npm run test:tickets`                | تست هسته تیکت                                                           |
+| `npm run test:messages`               | تست مکالمه، دسترسی و پیوست‌ها                                           |
+| `npm run test:settings`               | تست تنظیمات مدیر                                                        |
+| `npm run admin:create`                | ساخت اولین مدیر                                                         |
+| `npm run db:generate`                 | تولید Prisma Client                                                     |
+| `npm run db:validate`                 | اعتبارسنجی schema                                                       |
+| `npm run db:deploy`                   | اعمال migrationها                                                       |
+| `npm run db:seed`                     | داده اولیه                                                              |
+| `npm run db:studio`                   | Prisma Studio                                                           |
+| `npm run db:migrate -- --name <name>` | migration جدید                                                          |
+| `docker compose up -d --build`        | اجرای کامل تولیدی                                                       |
+| `docker compose logs -f app`          | لاگ برنامه                                                              |
+| `docker compose run --rm migrate`     | migration و seed                                                        |
 
 قبل از commit یا تحویل، این ترتیب توصیه می‌شود:
 
@@ -948,6 +978,7 @@ npm run test:messages
 npm run test:dashboard
 npm run test:notifications
 npm run test:audit
+npm run test:settings
 ```
 
 ### ۱۲.۲. پیش‌نیاز
@@ -1055,11 +1086,24 @@ npm.cmd run test
 4. بازبینی actor فعال/مدیر از دیتابیس و رد دسترسی نقش‌های دیگر یا viewer جعلی.
 5. نبود رکورد در عملیات ناموفق/no-op و rollback اتمیک تیکت/تاریخچه/اعلان/Audit در خطا.
 
+`tests/settings/settings.test.ts` این موارد را بررسی می‌کند:
+
+1. پیش‌فرض‌ها و بازگشت امن مقدارهای ذخیره‌شده‌ی ناقص/خراب/نامعتبر به پیش‌فرض.
+2. دسترسی فقط برای `ADMIN` فعال دیتابیسی؛ رد `USER` و `SUPPORT_AGENT`، نقش جعلی در viewer و کاربر غیرفعال/حذف‌شده.
+3. اسکیمای strict و خواننده‌ی فرم: رد فیلدهای اضافه، تکراری، غیرمتنی، checkbox نامعتبر و محدوده‌های خارج از مجاز.
+4. ذخیره‌سازی اتمیک و audit: یک رکورد `SETTINGS_UPDATED` با `changedFields` امن، نبود رکورد در no-op، رد ارسال کهنه/داده‌ی نامعتبر بدون تغییر، و rollback هم‌زمان تنظیمات/Audit در خطای نوشتن audit.
+5. هم‌زمانی و بهبود UI: دو ذخیره‌ی هم‌زمان با یک version فقط یکی موفق می‌شود و دیگری `CONFLICT` همراه `latestVersion` می‌گیرد؛ فقط یک audit ساخته می‌شود و تلاش مجدد با نسخه‌ی جدید بی‌درنگ موفق است.
+6. ترمیم داده‌ی خراب: payload غیرشیء یا ناقص/دارای فیلد اضافه با اولین ذخیره‌ی معتبر ترمیم می‌شود، حتی وقتی مقادیر مؤثر برابر پیش‌فرض‌اند؛ بررسی نسخه و audit حفظ می‌شوند و no-op سالم همچنان بدون نوشتن است.
+7. سقف نسخه: ذخیره در `Number.MAX_SAFE_INTEGER` با `VERSION_EXHAUSTED` رد می‌شود و داده/زمان/audit تغییر نمی‌کند.
+8. اولویت پیش‌فرض: تیکت جدید با اولویت تنظیم‌شده ساخته می‌شود و ردیف تیکت/تاریخچه/Audit هماهنگ‌اند؛ تیکت‌های موجود تغییر نمی‌کنند.
+9. محدودیت پیوست: تنظیمات مؤثر در سرویس و پارس multipart و کلاینت اعمال می‌شوند، سقف‌های سخت رعایت می‌شوند و در خطا فایلی/رکوردی باقی نمی‌ماند.
+10. هر کلید اعلان جداگانه فقط رویداد خودش را خاموش می‌کند و تاریخچه/Audit و سایر اعلان‌ها ادامه دارند؛ حالت پیش‌فرض رفتار قبلی را حفظ می‌کند.
+
 ### ۱۲.۴. داده‌های تست
 
 تست‌ها کاربر، دسته‌بندی و تیکت موقت با suffix یکتا می‌سازند و در پایان تاریخچه و تیکت‌ها، دسته‌بندی‌ها، کاربران، کدهای OTP و شمارنده‌های rate limit مربوط را حذف می‌کنند. تست سقف شمارنده سال ۹۸۷۶ ابتدا نبود آن سال را بررسی می‌کند و فقط رکوردی را حذف می‌کند که خودش ساخته است؛ هیچ `deleteMany` روی شمارنده‌ها انجام نمی‌شود. شمارنده سال جاری عمداً بازنشانی نمی‌شود و کل دیتابیس موقت پس از اجرا حذف می‌شود. با این حال:
 
-- همه تست‌های دیتابیسی (auth، RBAC، tickets و messages) فقط روی دیتابیس با نام `ticketfarsi_test*` اجرا می‌شوند؛ روی دیتابیس توسعه یا production اجرا نشوند. تست‌های پیوست از پوشه موقت سیستم استفاده می‌کنند و پس از پایان پاک می‌شوند و به `ATTACHMENT_STORAGE_DIR` برنامه دست نمی‌زنند.
+- همه تست‌های دیتابیسی (auth، RBAC، tickets، messages، dashboard، notifications، audit و settings) فقط روی دیتابیس با نام `ticketfarsi_test*` اجرا می‌شوند؛ روی دیتابیس توسعه یا production اجرا نشوند. تست‌های پیوست از پوشه موقت سیستم استفاده می‌کنند و پس از پایان پاک می‌شوند و به `ATTACHMENT_STORAGE_DIR` برنامه دست نمی‌زنند. تست‌های تنظیمات ردیف `helpdesk.settings` را بین تست‌ها پاک می‌کنند و در پایان کاربران/تیکت‌ها/دسته‌ها و auditهای ساخته‌شده را حذف می‌کنند. تست rollback یک trigger موقت روی `AuditLog` می‌سازد و در `finally` آن را حذف می‌کند.
 - اگر اجرای والد وسط کار متوقف شود، ممکن است یک دیتابیس موقت `ticketfarsi_test_*` باقی بماند؛ دیتابیس اصلی برنامه تحت تأثیر قرار نمی‌گیرد.
 - داده تست با suffix یکتا نام‌گذاری می‌شود تا اجرای هم‌زمان یا تکراری تداخل نکند.
 
@@ -1179,18 +1223,19 @@ npm run start -- --port 3001
 - داشبوردهای نقش‌محور و شمارنده‌های امن.
 - هسته تیکت: ایجاد، شماره‌گذاری اتمیک، فهرست/جزئیات، فیلتر وضعیت/اولویت/دسته، واگذاری، وضعیت، اولویت، دسته‌بندی و تاریخچه.
 - مکالمه تیکت: پاسخ عمومی، یادداشت داخلی، ترتیب قطعی و محافظت کامل از یادداشت داخلی در سرویس، UI و دانلود.
-- پیوست امن: بررسی محتوای واقعی، محدودیت ۱۰MB/۵ فایل، پاک‌سازی نام، storage انتزاعی روی volume خصوصی، نام مات، cleanup و Route Handlerهای آپلود/دانلود با مجوز.
+- پیوست امن: بررسی محتوای واقعی، محدودیت پیش‌فرض ۱۰MB/۵ فایل با قابل‌تنظیم‌بودن در محدوده‌ی ۱–۲۰MB و ۱–۱۰ پیوست (سقف سخت ۲۰MB/۱۰ فایل)، پاک‌سازی نام، storage انتزاعی روی volume خصوصی، نام مات، cleanup و Route Handlerهای آپلود/دانلود با مجوز.
 - اسکریپت `admin:create` و پشتیبانی آن در image migrator.
 - اعلان‌های درون‌برنامه‌ای، خواندن/شمارش کاربرمحور و شمارنده سربرگ.
 - گزارش رویداد فقط‌خواندنی برای مدیران با صفحه‌بندی و مجوز `audit.read`.
-- تست‌های احراز هویت، RBAC، تیکت، مکالمه/پیوست، داشبورد، اعلان و گزارش رویداد.
+- تنظیمات مدیر در `/admin/settings` با اولویت پیش‌فرض تیکت، محدودیت‌های پیوست و چهار کلید اعلان، ذخیره‌ی اتمیک/نسخه‌دار و audit.
+- تست‌های احراز هویت، RBAC، تیکت، مکالمه/پیوست، داشبورد، اعلان، گزارش رویداد و تنظیمات.
 - Docker production چندمرحله‌ای، non-root و Compose کامل با volume خصوصی `uploads`.
 - migration و seed خودکار پیش از شروع app.
 
 ### ۱۴.۲. نیمه‌پیاده‌سازی‌شده
 
 - OTP: منطق کامل، ارسال واقعی ندارد.
-- اعلان‌ها فقط درون‌برنامه‌ای‌اند و ارسال ایمیل/پوش/real-time یا ترجیحات پیشرفته ندارند.
+- اعلان‌ها فقط درون‌برنامه‌ای‌اند و ارسال ایمیل/پوش/real-time یا ترجیحات شخصی کاربر ندارند؛ فقط چهار کلید کلی اعلان در `/admin/settings` قابل تنظیم است.
 - Audit Log فقط‌خواندنی است و فیلتر/جست‌وجو، ویرایش/حذف یا ثبت IP ندارد.
 
 ### ۱۴.۳. پیاده‌سازی‌نشده
@@ -1201,8 +1246,8 @@ npm run start -- --port 3001
 - تغییر رمز.
 - احراز هویت دومرحله‌ای.
 - جست‌وجوی متنی تیکت‌ها (فیلتر وضعیت/اولویت/دسته پیاده‌سازی شده است).
-- تنظیمات ادمین.
-- تنظیمات پیشرفته اعلان و خروجی گزارش رویداد.
+- تنظیمات پیشرفته اعلان (ایمیل/پیامک/ترجیحات هر کاربر)، پیکربندی SMTP/SMS/OTP و رمزنگاری اعتبارنامه‌ها و خروجی گزارش رویداد.
+- برندینگ، زبان/تم/منطقه زمانی پیش‌فرض، مدیریت دسته‌بندی/وضعیت سفارشی، تنظیمات شماره تیکت و حالت تعمیرات/پشتیبان‌گیری از پنل.
 - ارسال ایمیل/SMS.
 - بازبینی امنیتی نهایی.
 
@@ -1213,7 +1258,7 @@ npm run start -- --port 3001
 - فاز ۷: مکالمه و پیوست ✅
 - فاز ۸: داشبوردها ✅
 - فاز ۹: اعلان‌ها و Audit Log ✅
-- فاز ۱۰: تنظیمات ادمین.
+- فاز ۱۰: تنظیمات مدیر ✅
 - فاز ۱۱: تست و بازبینی امنیتی.
 - فاز ۱۲: داکر ✅ (به‌صورت مستقل و پیش از فاز ۵ انجام شد).
 - فاز ۱۳: مستندات نهایی.
@@ -1236,11 +1281,13 @@ npm run start -- --port 3001
 - `prisma/schema.prisma` — مدل داده.
 - `src/lib/services/messages.ts` و `src/lib/repositories/messages.ts` — قوانین مکالمه و پیوست.
 - `src/lib/attachments/storage.ts` — رابط `AttachmentStorage` و پیاده‌سازی محلی خصوصی.
+- `src/lib/settings/defaults.ts`، `src/lib/validation/settings.ts`، `src/lib/repositories/settings.ts` و `src/lib/services/settings.ts` — دامنه‌ی تنظیمات مدیر.
 - `tests/auth/auth.test.ts` — تست‌های احراز هویت.
 - `tests/tickets/tickets.test.ts` — تست‌های هسته تیکت.
 - `tests/messages/messages.test.ts` — تست‌های مکالمه، دسترسی و پیوست.
 - `tests/notifications/notifications.test.ts` — تست‌های اعلان‌ها و گیرندگان.
 - `tests/audit/audit.test.ts` — تست‌های گزارش رویداد و مجوز مدیر.
+- `tests/settings/settings.test.ts` — تست‌های تنظیمات مدیر، هم‌زمانی، اتمیک بودن و اثر آن بر تیکت/پیوست/اعلان.
 
 ---
 
@@ -1262,4 +1309,5 @@ npm run start -- --port 3001
 | داشبورد        | پیاده‌سازی شده                   | بله                               |
 | اعلان‌ها       | پیاده‌سازی شده                   | بله                               |
 | گزارش رویداد   | پیاده‌سازی شده                   | بله، فقط برای مدیر                |
+| تنظیمات مدیر   | پیاده‌سازی شده                   | بله، فقط برای مدیر                |
 | بازیابی رمز    | فقط ساختار دیتابیس               | نه                                |

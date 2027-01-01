@@ -5,8 +5,9 @@ import { useActionState, useEffect, useId, useRef, useState, type ChangeEvent } 
 
 import { createInternalNoteAction, createPublicMessageAction } from "@/actions/messages";
 import { Button } from "@/components/ui/button";
-import type { Dictionary } from "@/i18n/config";
-import { ATTACHMENT_MAX_FILE_SIZE, ATTACHMENT_MAX_PER_MESSAGE } from "@/lib/attachments/limits";
+import type { Dictionary, Locale } from "@/i18n/config";
+import { formatAttachmentTemplate, validateSelectedAttachments } from "@/lib/attachments/client";
+import type { AttachmentLimits } from "@/lib/attachments/limits";
 import type { MessageActionState } from "@/lib/validation/messages";
 import type { TicketErrorCode } from "@/lib/validation/tickets";
 import { cn } from "@/lib/utils";
@@ -20,14 +21,18 @@ type TicketMessageComposerProps = {
   ticketId: string;
   kind: "PUBLIC" | "INTERNAL";
   dictionary: Dictionary["tickets"];
+  locale: Locale;
   maxBodyLength: number;
+  attachmentLimits: AttachmentLimits;
 };
 
 export function TicketMessageComposer({
   ticketId,
   kind,
   dictionary,
+  locale,
   maxBodyLength,
+  attachmentLimits,
 }: TicketMessageComposerProps) {
   const router = useRouter();
   const fieldId = useId();
@@ -120,12 +125,9 @@ export function TicketMessageComposer({
     setFileError(null);
     setUploadError(null);
 
-    if (files.length > ATTACHMENT_MAX_PER_MESSAGE) {
-      setFileError("ATTACHMENT_LIMIT_EXCEEDED");
-    } else if (files.some((file) => file.size > ATTACHMENT_MAX_FILE_SIZE)) {
-      setFileError("ATTACHMENT_TOO_LARGE");
-    } else if (files.some((file) => file.size === 0)) {
-      setFileError("ATTACHMENT_INVALID");
+    const validationError = validateSelectedAttachments(files, attachmentLimits);
+    if (validationError) {
+      setFileError(validationError);
     }
   }
 
@@ -141,9 +143,15 @@ export function TicketMessageComposer({
           .join(" ")
       : null;
   const formErrorMessage =
-    state.status === "error" && !bodyErrorMessage ? dictionary.errors[state.code] : null;
-  const fileErrorMessage = fileError ? dictionary.errors[fileError] : null;
-  const uploadErrorMessage = uploadError ? dictionary.errors[uploadError] : null;
+    state.status === "error" && !bodyErrorMessage
+      ? formatAttachmentTemplate(dictionary.errors[state.code], attachmentLimits, locale)
+      : null;
+  const fileErrorMessage = fileError
+    ? formatAttachmentTemplate(dictionary.errors[fileError], attachmentLimits, locale)
+    : null;
+  const uploadErrorMessage = uploadError
+    ? formatAttachmentTemplate(dictionary.errors[uploadError], attachmentLimits, locale)
+    : null;
   const showSuccess = state.status === "success" && !actionPending && !uploading && !uploadError;
 
   return (
@@ -219,7 +227,7 @@ export function TicketMessageComposer({
           className="mt-1 block w-full text-sm text-muted file:me-3 file:rounded-full file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground"
         />
         <p id={`${fieldId}-files-hint`} className="mt-1 text-xs text-muted">
-          {conversation.attachmentsHint}
+          {formatAttachmentTemplate(conversation.attachmentsHint, attachmentLimits, locale)}
         </p>
         {fileErrorMessage ? (
           <p id={`${fieldId}-files-error`} role="alert" className="mt-1 text-sm text-danger">

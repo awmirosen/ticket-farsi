@@ -267,6 +267,7 @@ export async function createTicketWithClient(
     description: string;
     categoryId: string;
     creatorId: string;
+    priority?: TicketPriority;
   },
 ): Promise<TicketMutationRecord> {
   return client.ticket.create({
@@ -276,6 +277,7 @@ export async function createTicketWithClient(
       description: input.description,
       categoryId: input.categoryId,
       creatorId: input.creatorId,
+      priority: input.priority ?? "MEDIUM",
     },
     select: ticketMutationSelect,
   });

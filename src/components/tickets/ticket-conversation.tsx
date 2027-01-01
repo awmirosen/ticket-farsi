@@ -1,5 +1,6 @@
 import type { TicketStatus } from "@/generated/prisma/enums";
 import type { Dictionary, Locale } from "@/i18n/config";
+import type { AttachmentLimits } from "@/lib/attachments/limits";
 import type { TicketMessageRecord } from "@/lib/repositories/messages";
 import type { TicketDetailPermissions } from "@/lib/services/tickets";
 import { MESSAGE_BODY_MAX_LENGTH } from "@/lib/validation/messages";
@@ -13,6 +14,7 @@ type TicketConversationProps = {
   permissions: TicketDetailPermissions;
   dictionary: Dictionary["tickets"];
   locale: Locale;
+  attachmentLimits: AttachmentLimits;
 };
 
 function formatFileSize(bytes: number, locale: Locale): string {
@@ -51,6 +53,7 @@ export function TicketConversation({
   permissions,
   dictionary,
   locale,
+  attachmentLimits,
 }: TicketConversationProps) {
   const conversation = dictionary.conversation;
   const dateFormatter = new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
@@ -146,7 +149,9 @@ export function TicketConversation({
               ticketId={ticketId}
               kind="PUBLIC"
               dictionary={dictionary}
+              locale={locale}
               maxBodyLength={MESSAGE_BODY_MAX_LENGTH}
+              attachmentLimits={attachmentLimits}
             />
           ) : null}
           {permissions.canCreateInternalNote ? (
@@ -155,7 +160,9 @@ export function TicketConversation({
               ticketId={ticketId}
               kind="INTERNAL"
               dictionary={dictionary}
+              locale={locale}
               maxBodyLength={MESSAGE_BODY_MAX_LENGTH}
+              attachmentLimits={attachmentLimits}
             />
           ) : null}
         </div>

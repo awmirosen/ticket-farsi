@@ -1,10 +1,7 @@
 import type { Role } from "@/generated/prisma/enums";
 import { AttachmentValidationError } from "@/lib/attachments/errors";
-import {
-  ATTACHMENT_MAX_PER_MESSAGE,
-  isAllowedAttachmentMimeType,
-  validateAttachmentFile,
-} from "@/lib/attachments/files";
+import { isAllowedAttachmentMimeType, validateAttachmentFile } from "@/lib/attachments/files";
+import { attachmentLimitsFromSettings } from "@/lib/attachments/limits";
 import { getAttachmentStorage, type AttachmentStorage } from "@/lib/attachments/storage";
 import {
   AuthenticationRequiredError,
@@ -32,6 +29,7 @@ import {
   type TicketMessageRecord,
 } from "@/lib/repositories/messages";
 import { createNotificationsWithClient } from "@/lib/repositories/notifications";
+import { readSettings, readSettingsWithClient } from "@/lib/repositories/settings";
 import {
   findTicketActorById,
   findTicketActorWithClient,
@@ -199,16 +197,22 @@ async function createMessageByType(
     });
 
     if (type === "PUBLIC") {
-      const recipients = notificationRecipients([ticket.creatorId, ticket.assigneeId], dbActor.id);
-      await createNotificationsWithClient(
-        tx,
-        recipients.map((userId) => ({
-          userId,
-          type: "NEW_REPLY",
-          ticketId: ticket.id,
-          payload: { ticketNumber: ticket.number },
-        })),
-      );
+      const { settings } = await readSettingsWithClient(tx);
+      if (settings.notifications.publicReply) {
+        const recipients = notificationRecipients(
+          [ticket.creatorId, ticket.assigneeId],
+          dbActor.id,
+        );
+        await createNotificationsWithClient(
+          tx,
+          recipients.map((userId) => ({
+            userId,
+            type: "NEW_REPLY",
+            ticketId: ticket.id,
+            payload: { ticketNumber: ticket.number },
+          })),
+        );
+      }
     }
 
     return message;
@@ -268,6 +272,7 @@ async function resolveUploadAccess(input: {
   actorId: string;
   messageId: string;
   fileCount: number;
+  maxPerMessage: number;
   loadActor: () => Promise<TicketActor | null>;
   loadMessage: (query: {
     messageId: string;
@@ -312,7 +317,7 @@ async function resolveUploadAccess(input: {
   }
 
   const existingCount = await input.countAttachments(message.id);
-  if (existingCount + input.fileCount > ATTACHMENT_MAX_PER_MESSAGE) {
+  if (existingCount + input.fileCount > input.maxPerMessage) {
     throw new TicketError("ATTACHMENT_LIMIT_EXCEEDED");
   }
 
@@ -355,10 +360,14 @@ export async function uploadMessageAttachments(
     throw new TicketError("INVALID_INPUT");
   }
 
+  const initialStoredSettings = await readSettings();
+  const initialLimits = attachmentLimitsFromSettings(initialStoredSettings.settings);
+
   await resolveUploadAccess({
     actorId: actor.id,
     messageId: parsedMessageId.data,
     fileCount: files.length,
+    maxPerMessage: initialLimits.maxPerMessage,
     loadActor: () => findTicketActorById(actor.id),
     loadMessage: (query) => findMessageForAttachmentAccess(query),
     countAttachments: countMessageAttachments,
@@ -366,7 +375,7 @@ export async function uploadMessageAttachments(
 
   const validatedFiles = files.map((file) => {
     try {
-      return validateAttachmentFile(file);
+      return validateAttachmentFile(file, { maxFileSizeBytes: initialLimits.maxFileSizeBytes });
     } catch (error) {
       if (error instanceof AttachmentValidationError) {
         throw new TicketError(error.code);
@@ -404,15 +413,23 @@ export async function uploadMessageAttachments(
 
   try {
     return await runMessageTransaction(async (tx) => {
+      const { settings } = await readSettingsWithClient(tx);
+      const limits = attachmentLimitsFromSettings(settings);
+
       const context = await resolveUploadAccess({
         actorId: actor.id,
         messageId: parsedMessageId.data,
         fileCount: validatedFiles.length,
+        maxPerMessage: limits.maxPerMessage,
         loadActor: () => findTicketActorWithClient(tx, actor.id),
         loadMessage: (query) => findMessageForAttachmentAccessWithClient(tx, query),
         countAttachments: (targetMessageId) =>
           countMessageAttachmentsWithClient(tx, targetMessageId),
       });
+
+      if (validatedFiles.some((file) => file.size > limits.maxFileSizeBytes)) {
+        throw new TicketError("ATTACHMENT_TOO_LARGE");
+      }
 
       const attachments = savedFiles.map((saved) => ({
         messageId: context.message.id,

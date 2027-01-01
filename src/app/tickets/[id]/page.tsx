@@ -221,6 +221,7 @@ export default async function TicketDetailPage({ params }: TicketDetailPageProps
         permissions={permissions}
         dictionary={dictionary.tickets}
         locale={locale}
+        attachmentLimits={detail.attachmentLimits}
       />
 
       {canManage ? (

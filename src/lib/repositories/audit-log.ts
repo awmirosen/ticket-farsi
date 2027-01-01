@@ -13,12 +13,14 @@ export const AUDIT_ACTIONS = {
   TICKET_CATEGORY_CHANGED: "TICKET_CATEGORY_CHANGED",
   PUBLIC_REPLY_CREATED: "PUBLIC_REPLY_CREATED",
   INTERNAL_NOTE_CREATED: "INTERNAL_NOTE_CREATED",
+  SETTINGS_UPDATED: "SETTINGS_UPDATED",
 } as const;
 
 export const AUDIT_ENTITY_TYPES = {
   USER: "User",
   TICKET: "Ticket",
   TICKET_MESSAGE: "TicketMessage",
+  SETTINGS: "Settings",
 } as const;
 
 export type AuditEventAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

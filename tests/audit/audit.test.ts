@@ -125,6 +125,7 @@ test("audit action catalog is typed and audit.read is admin-only", () => {
   assert.deepEqual(Object.values(AUDIT_ACTIONS).sort(), [
     "INTERNAL_NOTE_CREATED",
     "PUBLIC_REPLY_CREATED",
+    "SETTINGS_UPDATED",
     "TICKET_ASSIGNED",
     "TICKET_CATEGORY_CHANGED",
     "TICKET_CREATED",
@@ -134,7 +135,12 @@ test("audit action catalog is typed and audit.read is admin-only", () => {
     "USER_ROLE_CHANGED",
     "USER_STATUS_CHANGED",
   ]);
-  assert.deepEqual(Object.values(AUDIT_ENTITY_TYPES).sort(), ["Ticket", "TicketMessage", "User"]);
+  assert.deepEqual(Object.values(AUDIT_ENTITY_TYPES).sort(), [
+    "Settings",
+    "Ticket",
+    "TicketMessage",
+    "User",
+  ]);
 
   assert.equal(PERMISSIONS.AUDIT_READ, "audit.read");
   assert.equal(can("ADMIN", PERMISSIONS.AUDIT_READ), true);

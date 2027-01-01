@@ -25,6 +25,8 @@ export const PERMISSIONS = {
   MESSAGES_READ_INTERNAL: "messages.readInternal",
   MESSAGES_CREATE_INTERNAL: "messages.createInternal",
   AUDIT_READ: "audit.read",
+  SETTINGS_READ: "settings.read",
+  SETTINGS_UPDATE: "settings.update",
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -71,6 +73,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     PERMISSIONS.USERS_ACTIVATE,
     PERMISSIONS.USERS_DEACTIVATE,
     PERMISSIONS.AUDIT_READ,
+    PERMISSIONS.SETTINGS_READ,
+    PERMISSIONS.SETTINGS_UPDATE,
     PERMISSIONS.TICKETS_READ_OWN,
     ...TICKET_MANAGEMENT_PERMISSIONS,
   ],

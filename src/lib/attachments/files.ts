@@ -1,5 +1,10 @@
 import { AttachmentValidationError } from "@/lib/attachments/errors";
-import { ATTACHMENT_MAX_FILE_SIZE, ATTACHMENT_MAX_PER_MESSAGE } from "@/lib/attachments/limits";
+import {
+  ATTACHMENT_MAX_FILE_SIZE,
+  ATTACHMENT_MAX_PER_MESSAGE,
+  normalizeAttachmentLimits,
+  type AttachmentLimits,
+} from "@/lib/attachments/limits";
 
 export { ATTACHMENT_MAX_FILE_SIZE, ATTACHMENT_MAX_PER_MESSAGE };
 
@@ -155,7 +160,10 @@ export function sanitizeOriginalFilename(
   return `${truncatedBase}${extension}`;
 }
 
-export function validateAttachmentFile(input: AttachmentValidationInput): ValidatedAttachment {
+export function validateAttachmentFile(
+  input: AttachmentValidationInput,
+  limits?: Partial<Pick<AttachmentLimits, "maxFileSizeMb" | "maxFileSizeBytes">>,
+): ValidatedAttachment {
   if (
     typeof input !== "object" ||
     input === null ||
@@ -166,12 +174,13 @@ export function validateAttachmentFile(input: AttachmentValidationInput): Valida
   }
 
   const { originalName, data } = input;
+  const { maxFileSizeBytes } = normalizeAttachmentLimits(limits);
 
   if (!Buffer.isBuffer(data) || data.length === 0) {
     throw new AttachmentValidationError("ATTACHMENT_INVALID");
   }
 
-  if (data.length > ATTACHMENT_MAX_FILE_SIZE) {
+  if (data.length > maxFileSizeBytes) {
     throw new AttachmentValidationError("ATTACHMENT_TOO_LARGE");
   }
 

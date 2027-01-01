@@ -1,6 +1,7 @@
 import type { AuditEventAction } from "@/lib/repositories/audit-log";
 import type { AdminErrorCode, AdminFieldErrorCode } from "@/lib/validation/admin-users";
 import type { NotificationErrorCode } from "@/lib/validation/notifications";
+import type { SettingsErrorCode, SettingsFieldErrorCode } from "@/lib/validation/settings";
 import type { TicketErrorCode, TicketFieldErrorCode } from "@/lib/validation/tickets";
 
 export const locales = ["fa", "en"] as const;
@@ -116,6 +117,7 @@ const fa = {
     nav: {
       label: "مدیریت",
       users: "کاربران",
+      settings: "تنظیمات",
       audit: "گزارش رویداد",
     },
     title: "مدیریت کاربران",
@@ -206,9 +208,10 @@ const fa = {
     } satisfies Record<AdminFieldErrorCode, string>,
     error: {
       title: "بارگذاری اطلاعات ممکن نشد",
-      description: "خطایی رخ داد. دوباره تلاش کنید یا به فهرست کاربران برگردید.",
+      description: "خطایی رخ داد. دوباره تلاش کنید یا به صفحه‌ی مربوط برگردید.",
       retry: "تلاش دوباره",
       back: "بازگشت به فهرست کاربران",
+      backToSettings: "بازگشت به تنظیمات",
     },
     audit: {
       title: "گزارش رویداد",
@@ -231,6 +234,7 @@ const fa = {
         User: "کاربر",
         Ticket: "تیکت",
         TicketMessage: "پیام تیکت",
+        Settings: "تنظیمات سامانه",
       },
       actions: {
         USER_ROLE_CHANGED: "تغییر نقش کاربر",
@@ -243,7 +247,68 @@ const fa = {
         TICKET_CATEGORY_CHANGED: "تغییر دسته‌بندی تیکت",
         PUBLIC_REPLY_CREATED: "ثبت پاسخ عمومی",
         INTERNAL_NOTE_CREATED: "ثبت یادداشت داخلی",
+        SETTINGS_UPDATED: "به‌روزرسانی تنظیمات سامانه",
       } satisfies Record<AuditEventAction, string>,
+    },
+    settings: {
+      title: "تنظیمات سامانه",
+      description: "پیکربندی پیش‌فرض‌های تیکت، محدودیت‌های پیوست و اعلان‌های درون‌برنامه‌ای.",
+      lastUpdated: "آخرین به‌روزرسانی",
+      usingDefaults: "هنوز تنظیمی ذخیره نشده است؛ مقادیر پیش‌فرض سامانه اعمال می‌شوند.",
+      ticketSectionTitle: "پیش‌فرض‌های تیکت",
+      ticketSectionDescription:
+        "این مقدار فقط برای تیکت‌های جدید استفاده می‌شود و تیکت‌های موجود را تغییر نمی‌دهد.",
+      defaultPriorityLabel: "اولویت پیش‌فرض تیکت‌های جدید",
+      defaultPriorityHint: "اولویت تیکت هنگام ایجاد به‌صورت خودکار با این مقدار ثبت می‌شود.",
+      attachmentSectionTitle: "محدودیت‌های پیوست",
+      attachmentSectionDescription:
+        "این محدودیت‌ها در سرور و رابط کاربری اعمال می‌شوند و مسیر ذخیره‌سازی فایل‌ها را تغییر نمی‌دهند.",
+      maxFileSizeLabel: "حداکثر حجم هر فایل (مگابایت)",
+      maxFileSizeHint: "مقدار مجاز بین ۱ تا ۲۰ مگابایت است.",
+      maxPerMessageLabel: "حداکثر تعداد پیوست در هر پیام",
+      maxPerMessageHint: "مقدار مجاز بین ۱ تا ۱۰ است.",
+      notificationsSectionTitle: "اعلان‌های درون‌برنامه‌ای",
+      notificationsSectionDescription:
+        "با غیرفعال‌کردن هر گزینه، فقط اعلان‌های جدید آن رویداد متوقف می‌شود؛ عملیات تیکت، تاریخچه و گزارش رویداد همچنان ثبت می‌شوند.",
+      notificationLabels: {
+        ticketAssigned: {
+          label: "واگذاری تیکت",
+          description: "اعلان به کارشناس هنگام واگذاری تیکت.",
+        },
+        publicReply: {
+          label: "پاسخ عمومی",
+          description: "اعلان به کاربر و کارشناس هنگام ثبت پاسخ عمومی.",
+        },
+        statusChanged: {
+          label: "تغییر وضعیت",
+          description: "اعلان هنگام تغییر وضعیت تیکت.",
+        },
+        priorityChanged: {
+          label: "تغییر اولویت",
+          description: "اعلان هنگام تغییر اولویت تیکت.",
+        },
+      },
+      save: "ذخیره تنظیمات",
+      saved: "تنظیمات ذخیره شد.",
+      readOnlyNote: "شما فقط اجازه مشاهده تنظیمات را دارید.",
+      loading: "در حال بارگذاری تنظیمات…",
+      errors: {
+        UNAUTHENTICATED: "برای انجام این کار باید وارد شوید.",
+        FORBIDDEN: "شما مجوز انجام این کار را ندارید.",
+        INVALID_INPUT: "ورودی نامعتبر است. فیلدها را بررسی کنید.",
+        CONFLICT: "هم‌زمان تغییر دیگری انجام شد. نسخه‌ی جدید بارگذاری شد؛ دوباره ذخیره کنید.",
+        VERSION_EXHAUSTED:
+          "نسخه‌ی تنظیمات به سقف مجاز رسیده است و امکان ذخیره‌ی تغییر جدید وجود ندارد.",
+        UNKNOWN: "خطایی رخ داد. دوباره تلاش کنید.",
+      } satisfies Record<SettingsErrorCode, string>,
+      fieldErrors: {
+        priority_invalid: "اولویت انتخاب‌شده معتبر نیست.",
+        maxSize_invalid: "حجم فایل باید عددی بین ۱ تا ۲۰ مگابایت باشد.",
+        maxPerMessage_invalid: "تعداد پیوست باید عددی بین ۱ تا ۱۰ باشد.",
+        notifications_invalid: "مقدار اعلان انتخاب‌شده معتبر نیست.",
+        version_invalid: "نسخه تنظیمات معتبر نیست. صفحه را تازه کنید.",
+        invalid: "مقدار وارد‌شده معتبر نیست.",
+      } satisfies Record<SettingsFieldErrorCode, string>,
     },
   },
   notifications: {
@@ -410,7 +475,7 @@ const fa = {
       internalPlaceholder: "یادداشت داخلی خود را بنویسید.",
       attachmentsFieldLabel: "پیوست‌ها (اختیاری)",
       attachmentsHint:
-        "حداکثر ۵ فایل، هر فایل تا ۱۰ مگابایت. مجاز: PDF، PNG، JPG، WEBP و متن ساده.",
+        "حداکثر {count} فایل، هر فایل تا {size} مگابایت. مجاز: PDF، PNG، JPG، WEBP و متن ساده.",
       sendPublic: "ارسال پاسخ",
       addInternal: "ثبت یادداشت داخلی",
       sending: "در حال ارسال…",
@@ -431,8 +496,8 @@ const fa = {
       INVALID_TRANSITION: "این تغییر وضعیت مجاز نیست.",
       TICKET_NUMBER_EXHAUSTED: "ظرفیت شماره‌گذاری تیکت برای امسال تکمیل شده است.",
       TICKET_CLOSED: "این تیکت بسته است و امکان ارسال پیام یا پیوست جدید وجود ندارد.",
-      ATTACHMENT_LIMIT_EXCEEDED: "حداکثر ۵ پیوست برای هر پیام مجاز است.",
-      ATTACHMENT_TOO_LARGE: "حجم هر پیوست نباید بیشتر از ۱۰ مگابایت باشد.",
+      ATTACHMENT_LIMIT_EXCEEDED: "حداکثر {count} پیوست برای هر پیام مجاز است.",
+      ATTACHMENT_TOO_LARGE: "حجم هر پیوست نباید بیشتر از {size} مگابایت باشد.",
       ATTACHMENT_TYPE_NOT_ALLOWED:
         "نوع فایل مجاز نیست. فقط PDF، PNG، JPG، WEBP و متن ساده پذیرفته می‌شوند.",
       ATTACHMENT_INVALID: "فایل انتخاب‌شده معتبر نیست.",
@@ -572,6 +637,7 @@ const en: Dictionary = {
     nav: {
       label: "Administration",
       users: "Users",
+      settings: "Settings",
       audit: "Audit log",
     },
     title: "User management",
@@ -663,9 +729,10 @@ const en: Dictionary = {
     } satisfies Record<AdminFieldErrorCode, string>,
     error: {
       title: "The information could not be loaded",
-      description: "Something went wrong. Try again or return to the user list.",
+      description: "Something went wrong. Try again or return to the relevant page.",
       retry: "Try again",
       back: "Back to user list",
+      backToSettings: "Back to settings",
     },
     audit: {
       title: "Audit log",
@@ -688,6 +755,7 @@ const en: Dictionary = {
         User: "User",
         Ticket: "Ticket",
         TicketMessage: "Ticket message",
+        Settings: "System settings",
       },
       actions: {
         USER_ROLE_CHANGED: "User role changed",
@@ -700,7 +768,69 @@ const en: Dictionary = {
         TICKET_CATEGORY_CHANGED: "Ticket category changed",
         PUBLIC_REPLY_CREATED: "Public reply created",
         INTERNAL_NOTE_CREATED: "Internal note created",
+        SETTINGS_UPDATED: "System settings updated",
       } satisfies Record<AuditEventAction, string>,
+    },
+    settings: {
+      title: "System settings",
+      description: "Configure ticket defaults, attachment limits and in-app notifications.",
+      lastUpdated: "Last updated",
+      usingDefaults: "No settings have been saved yet; the system defaults are in effect.",
+      ticketSectionTitle: "Ticket defaults",
+      ticketSectionDescription:
+        "This value applies only to newly created tickets and does not change existing tickets.",
+      defaultPriorityLabel: "Default priority for new tickets",
+      defaultPriorityHint: "New tickets are created with this priority automatically.",
+      attachmentSectionTitle: "Attachment limits",
+      attachmentSectionDescription:
+        "These limits are enforced on the server and in the interface and never change where files are stored.",
+      maxFileSizeLabel: "Maximum file size (MB)",
+      maxFileSizeHint: "Allowed range: 1 to 20 MB.",
+      maxPerMessageLabel: "Maximum attachments per message",
+      maxPerMessageHint: "Allowed range: 1 to 10.",
+      notificationsSectionTitle: "In-app notifications",
+      notificationsSectionDescription:
+        "Disabling an option suppresses only new notifications for that event; ticket operations, history and the audit log continue as before.",
+      notificationLabels: {
+        ticketAssigned: {
+          label: "Ticket assigned",
+          description: "Notify the agent when a ticket is assigned.",
+        },
+        publicReply: {
+          label: "Public reply",
+          description: "Notify the user and agent when a public reply is posted.",
+        },
+        statusChanged: {
+          label: "Status changed",
+          description: "Notify when a ticket status changes.",
+        },
+        priorityChanged: {
+          label: "Priority changed",
+          description: "Notify when a ticket priority changes.",
+        },
+      },
+      save: "Save settings",
+      saved: "Settings saved.",
+      readOnlyNote: "You only have permission to view settings.",
+      loading: "Loading settings…",
+      errors: {
+        UNAUTHENTICATED: "You must sign in to perform this action.",
+        FORBIDDEN: "You do not have permission to perform this action.",
+        INVALID_INPUT: "Invalid input. Check the fields and try again.",
+        CONFLICT:
+          "Another change happened at the same time. The latest version was loaded; save again.",
+        VERSION_EXHAUSTED:
+          "The settings version has reached its maximum and cannot be saved again.",
+        UNKNOWN: "Something went wrong. Try again.",
+      } satisfies Record<SettingsErrorCode, string>,
+      fieldErrors: {
+        priority_invalid: "The selected priority is not valid.",
+        maxSize_invalid: "File size must be a number between 1 and 20 MB.",
+        maxPerMessage_invalid: "Attachment count must be a number between 1 and 10.",
+        notifications_invalid: "The selected notification value is not valid.",
+        version_invalid: "The settings version is not valid. Refresh the page.",
+        invalid: "The submitted value is not valid.",
+      } satisfies Record<SettingsFieldErrorCode, string>,
     },
   },
   notifications: {
@@ -866,7 +996,8 @@ const en: Dictionary = {
       publicPlaceholder: "Write your reply.",
       internalPlaceholder: "Write your internal note.",
       attachmentsFieldLabel: "Attachments (optional)",
-      attachmentsHint: "Up to 5 files, 10 MB each. Allowed: PDF, PNG, JPG, WEBP and plain text.",
+      attachmentsHint:
+        "Up to {count} files, {size} MB each. Allowed: PDF, PNG, JPG, WEBP and plain text.",
       sendPublic: "Send reply",
       addInternal: "Add internal note",
       sending: "Sending…",
@@ -887,8 +1018,8 @@ const en: Dictionary = {
       INVALID_TRANSITION: "This status transition is not allowed.",
       TICKET_NUMBER_EXHAUSTED: "The ticket number capacity for this year is exhausted.",
       TICKET_CLOSED: "This ticket is closed and cannot receive new messages or attachments.",
-      ATTACHMENT_LIMIT_EXCEEDED: "A message can have at most 5 attachments.",
-      ATTACHMENT_TOO_LARGE: "Each attachment must be 10 MB or smaller.",
+      ATTACHMENT_LIMIT_EXCEEDED: "A message can have at most {count} attachments.",
+      ATTACHMENT_TOO_LARGE: "Each attachment must be {size} MB or smaller.",
       ATTACHMENT_TYPE_NOT_ALLOWED:
         "This file type is not allowed. Only PDF, PNG, JPG, WEBP and plain text are accepted.",
       ATTACHMENT_INVALID: "The selected file is not valid.",

@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { TicketPriority, TicketStatus } from "@/generated/prisma/enums";
+import { attachmentLimitsFromSettings, type AttachmentLimits } from "@/lib/attachments/limits";
 import {
   AuthenticationRequiredError,
   PermissionDeniedError,
@@ -12,6 +13,7 @@ import { notificationRecipients } from "@/lib/notifications/recipients";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, createAuditLog } from "@/lib/repositories/audit-log";
 import { listTicketMessagesForViewer, type TicketMessageRecord } from "@/lib/repositories/messages";
 import { createNotificationsWithClient } from "@/lib/repositories/notifications";
+import { readSettings, readSettingsWithClient } from "@/lib/repositories/settings";
 import {
   allocateTicketNumber,
   createTicketHistoryWithClient,
@@ -103,6 +105,7 @@ export type TicketDetailResult = {
   userNames: Record<string, string>;
   permissions: TicketDetailPermissions;
   allowedNextStatuses: readonly TicketStatus[];
+  attachmentLimits: AttachmentLimits;
 };
 
 function isKnownPrismaError(
@@ -261,6 +264,9 @@ export async function createTicket(
       throw new TicketError("INVALID_CATEGORY");
     }
 
+    const { settings } = await readSettingsWithClient(tx);
+    const defaultPriority = settings.ticketDefaultPriority;
+
     const year = getTehranTicketYear();
     const sequence = await allocateTicketNumber(tx, year);
     if (sequence === null) {
@@ -273,6 +279,7 @@ export async function createTicket(
       description,
       categoryId: category.id,
       creatorId: actor.id,
+      priority: defaultPriority,
     });
 
     await createTicketHistoryWithClient(tx, {
@@ -283,7 +290,7 @@ export async function createTicket(
       toValue: "OPEN",
       metadata: {
         status: "OPEN",
-        priority: "MEDIUM",
+        priority: defaultPriority,
         categoryId: category.id,
         assigneeId: null,
       },
@@ -297,7 +304,7 @@ export async function createTicket(
       metadata: {
         number: ticket.number,
         status: "OPEN",
-        priority: "MEDIUM",
+        priority: defaultPriority,
         categoryId: category.id,
       },
     });
@@ -368,7 +375,7 @@ export async function getTicketDetail(
     canViewInternalMessages,
   };
 
-  const [history, messages, categories, assignableAgents] = await Promise.all([
+  const [history, messages, categories, assignableAgents, storedSettings] = await Promise.all([
     listTicketHistory(ticket.id),
     listTicketMessagesForViewer({
       ticketId: ticket.id,
@@ -377,6 +384,7 @@ export async function getTicketDetail(
     }),
     listTicketCategoriesFromDb(),
     permissions.canAssign ? listAssignableAgents() : Promise.resolve([]),
+    readSettings(),
   ]);
 
   const userIds = new Set<string>([ticket.creator.id]);
@@ -415,6 +423,7 @@ export async function getTicketDetail(
     userNames,
     permissions,
     allowedNextStatuses: permissions.canChangeStatus ? getNextTicketStatuses(ticket.status) : [],
+    attachmentLimits: attachmentLimitsFromSettings(storedSettings.settings),
   };
 }
 
@@ -474,16 +483,19 @@ export async function changeTicketStatus(
       },
     });
 
-    const recipients = notificationRecipients([ticket.creatorId, ticket.assigneeId], actor.id);
-    await createNotificationsWithClient(
-      tx,
-      recipients.map((userId) => ({
-        userId,
-        type: "STATUS_CHANGED",
-        ticketId: ticket.id,
-        payload: { ticketNumber: ticket.number },
-      })),
-    );
+    const { settings } = await readSettingsWithClient(tx);
+    if (settings.notifications.statusChanged) {
+      const recipients = notificationRecipients([ticket.creatorId, ticket.assigneeId], actor.id);
+      await createNotificationsWithClient(
+        tx,
+        recipients.map((userId) => ({
+          userId,
+          type: "STATUS_CHANGED",
+          ticketId: ticket.id,
+          payload: { ticketNumber: ticket.number },
+        })),
+      );
+    }
 
     return updated;
   });
@@ -537,16 +549,19 @@ export async function changeTicketPriority(
       },
     });
 
-    const recipients = notificationRecipients([ticket.creatorId, ticket.assigneeId], actor.id);
-    await createNotificationsWithClient(
-      tx,
-      recipients.map((userId) => ({
-        userId,
-        type: "PRIORITY_CHANGED",
-        ticketId: ticket.id,
-        payload: { ticketNumber: ticket.number },
-      })),
-    );
+    const { settings } = await readSettingsWithClient(tx);
+    if (settings.notifications.priorityChanged) {
+      const recipients = notificationRecipients([ticket.creatorId, ticket.assigneeId], actor.id);
+      await createNotificationsWithClient(
+        tx,
+        recipients.map((userId) => ({
+          userId,
+          type: "PRIORITY_CHANGED",
+          ticketId: ticket.id,
+          payload: { ticketNumber: ticket.number },
+        })),
+      );
+    }
 
     return updated;
   });
@@ -669,16 +684,22 @@ export async function assignTicket(
       },
     });
 
-    const recipients = notificationRecipients(targetAssigneeId ? [targetAssigneeId] : [], actor.id);
-    await createNotificationsWithClient(
-      tx,
-      recipients.map((userId) => ({
-        userId,
-        type: "TICKET_ASSIGNED",
-        ticketId: ticket.id,
-        payload: { ticketNumber: ticket.number },
-      })),
-    );
+    const { settings } = await readSettingsWithClient(tx);
+    if (settings.notifications.ticketAssigned) {
+      const recipients = notificationRecipients(
+        targetAssigneeId ? [targetAssigneeId] : [],
+        actor.id,
+      );
+      await createNotificationsWithClient(
+        tx,
+        recipients.map((userId) => ({
+          userId,
+          type: "TICKET_ASSIGNED",
+          ticketId: ticket.id,
+          payload: { ticketNumber: ticket.number },
+        })),
+      );
+    }
 
     return updated;
   });

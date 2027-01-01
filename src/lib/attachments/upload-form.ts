@@ -1,15 +1,18 @@
 import { AttachmentValidationError } from "@/lib/attachments/errors";
-import {
-  ATTACHMENT_MAX_FILE_SIZE,
-  ATTACHMENT_MAX_PER_MESSAGE,
-  type AttachmentValidationInput,
-} from "@/lib/attachments/files";
+import type { AttachmentValidationInput } from "@/lib/attachments/files";
+import { normalizeAttachmentLimits, type AttachmentLimits } from "@/lib/attachments/limits";
 
 export const ATTACHMENT_UPLOAD_FIELD = "files";
 
-// Per-file and count limits apply inside the parser as well; this early cap
-// only rejects obviously oversized request bodies before buffering them.
-const MAX_MULTIPART_BODY_SIZE = ATTACHMENT_MAX_FILE_SIZE * ATTACHMENT_MAX_PER_MESSAGE + 1024 * 1024;
+type UploadLimitInput = Partial<
+  Pick<AttachmentLimits, "maxFileSizeMb" | "maxFileSizeBytes" | "maxPerMessage">
+>;
+
+function bodySizeCeiling(limits: Required<ReturnType<typeof normalizeAttachmentLimits>>): number {
+  // Per-file and count limits apply inside the parser as well; this early cap
+  // only rejects obviously oversized request bodies before buffering them.
+  return limits.maxFileSizeBytes * limits.maxPerMessage + 1024 * 1024;
+}
 
 /**
  * Reads an upload request without buffering more than the multipart cap.
@@ -20,7 +23,11 @@ const MAX_MULTIPART_BODY_SIZE = ATTACHMENT_MAX_FILE_SIZE * ATTACHMENT_MAX_PER_ME
  */
 export async function parseAttachmentUploadRequest(
   request: Request,
+  limits?: UploadLimitInput,
 ): Promise<AttachmentValidationInput[]> {
+  const normalizedLimits = normalizeAttachmentLimits(limits);
+  const maxMultipartBodySize = bodySizeCeiling(normalizedLimits);
+
   const contentType = request.headers.get("content-type");
   if (!contentType || !contentType.toLowerCase().startsWith("multipart/form-data")) {
     throw new AttachmentValidationError("INVALID_INPUT");
@@ -32,7 +39,7 @@ export async function parseAttachmentUploadRequest(
       throw new AttachmentValidationError("INVALID_INPUT");
     }
 
-    if (Number(contentLength) > MAX_MULTIPART_BODY_SIZE) {
+    if (Number(contentLength) > maxMultipartBodySize) {
       throw new AttachmentValidationError("ATTACHMENT_TOO_LARGE");
     }
   }
@@ -57,7 +64,7 @@ export async function parseAttachmentUploadRequest(
     }
 
     totalBytes += value.byteLength;
-    if (totalBytes > MAX_MULTIPART_BODY_SIZE) {
+    if (totalBytes > maxMultipartBodySize) {
       await reader.cancel();
       throw new AttachmentValidationError("ATTACHMENT_TOO_LARGE");
     }
@@ -74,7 +81,7 @@ export async function parseAttachmentUploadRequest(
     throw new AttachmentValidationError("INVALID_INPUT");
   }
 
-  return parseAttachmentUploadFormData(formData);
+  return parseAttachmentUploadFormData(formData, normalizedLimits);
 }
 
 /**
@@ -86,7 +93,9 @@ export async function parseAttachmentUploadRequest(
  */
 export async function parseAttachmentUploadFormData(
   formData: FormData,
+  limits?: UploadLimitInput,
 ): Promise<AttachmentValidationInput[]> {
+  const normalizedLimits = normalizeAttachmentLimits(limits);
   const files: AttachmentValidationInput[] = [];
 
   for (const [key, value] of formData.entries()) {
@@ -102,7 +111,7 @@ export async function parseAttachmentUploadFormData(
       throw new AttachmentValidationError("ATTACHMENT_INVALID");
     }
 
-    if (value.size > ATTACHMENT_MAX_FILE_SIZE) {
+    if (value.size > normalizedLimits.maxFileSizeBytes) {
       throw new AttachmentValidationError("ATTACHMENT_TOO_LARGE");
     }
 
@@ -116,7 +125,7 @@ export async function parseAttachmentUploadFormData(
     throw new AttachmentValidationError("INVALID_INPUT");
   }
 
-  if (files.length > ATTACHMENT_MAX_PER_MESSAGE) {
+  if (files.length > normalizedLimits.maxPerMessage) {
     throw new AttachmentValidationError("ATTACHMENT_LIMIT_EXCEEDED");
   }
 
